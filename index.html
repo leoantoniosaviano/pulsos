@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Pulso">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d0f10">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.ouraring.com https://*.workers.dev https://*.vercel.app https://api.anthropic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://world.openfoodfacts.org https://api.ouraring.com https://*.workers.dev https://*.vercel.app https://api.anthropic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -73,6 +73,9 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 <nav id="nav"></nav>
 <script>
 {
+// perfis: cada perfil tem as próprias chaves de armazenamento
+const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
+const K=k=>CUR?k+'@'+CUR:k;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r1=n=>Math.round(n*10)/10, r0=n=>Math.round(n);
@@ -168,15 +171,15 @@ const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pulso',2);r.onupgr
 async function idbDo(mode,fn){const d=await idb();return new Promise((res,rej)=>{const tx=d.transaction('ph',mode),st=tx.objectStore('ph'),q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})}
 const def=()=>({v:1,ts:0,prof:{sexo:'m',idade:'',alt:'',peso:'',ativ:1.55,obj:'recomp'},foods:[],favs:[],days:{},fichas:[],sessions:[],active:null,weights:[],measures:[]});
 let S=def(), tab='inicio', db=null, ref=null, saveT=null, sheet=null;
-try{const j=localStorage.getItem('pulso');if(j)S=Object.assign(def(),JSON.parse(j))}catch(e){}
+try{const j=localStorage.getItem(K('pulso'));if(j)S=Object.assign(def(),JSON.parse(j))}catch(e){}
 
 let idbT=null;
-function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setItem('pulso',j)}catch(e){toast('Memória do aparelho cheia: exporte um backup')}
-  clearTimeout(idbT);idbT=setTimeout(()=>{idbKV('readwrite',st=>{st.put(j,'state');for(const k of ['pulso_oura','pulso_lock'])st.put(localStorage.getItem(k),k);return null}).catch(()=>{})},300)}
+function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(K('pulso'),j)}catch(e){toast('Memória do aparelho cheia: exporte um backup')}
+  clearTimeout(idbT);idbT=setTimeout(()=>{idbKV('readwrite',st=>{st.put(j,K('state'));for(const k of [K('pulso_oura'),K('pulso_lock')])st.put(localStorage.getItem(k),k);return null}).catch(()=>{})},300)}
 // cópia de segurança do estado no IndexedDB (sobrevive se o localStorage for limpo)
 function idbKV(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
-async function restoreIDB(){try{for(const k of ['pulso_oura','pulso_lock']){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
-  try{const j=await idbKV('readonly',st=>st.get('state'));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem('pulso',j)}catch(e){}return true}}catch(e){}return false}
+async function restoreIDB(){try{for(const k of [K('pulso_oura'),K('pulso_lock')]){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
+  try{const j=await idbKV('readonly',st=>st.get(K('state')));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem(K('pulso'),j)}catch(e){}return true}}catch(e){}return false}
 async function boot(){setupAI();if(LK())lockNow();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
@@ -185,7 +188,7 @@ const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
 // ---------- cálculos
 function targets(){const p=S.prof,w=+p.peso||lastW(),h=+p.alt,a=+p.idade;
   if(!w||!h||!a)return null;
-  const tmb=10*w+6.25*h-5*a+(p.sexo==='m'?5:-161), get=tmb*(+p.ativ);
+  const tmb=10*w+6.25*h-5*a+(p.sexo==='m'?5:-161), get=tmb*(+p.ativ)+Math.max(-600,Math.min(600,+p.kcalOff||0));
   const adj={emagrecer:-.15,hipertrofia:.1,recomp:-.05,manter:0,condic:0,saude:0}[p.obj]??0;
   const kcal=Math.max(get*(1+adj),tmb*1.1);
   const pg={emagrecer:2,hipertrofia:1.8,recomp:2,manter:1.6,condic:1.6,saude:1.4}[p.obj]||1.6;
@@ -251,7 +254,7 @@ function vRef(){const m=rq.meal||autoMeal(),it=rq.items;let tot={k:0,p:0,c:0,f:0
   return `<h1>Registrar refeição</h1><div class="card"><label for="rq_m">Refeição</label><select id="rq_m">${MEALS.map(([k,l])=>`<option value="${k}" ${k===m?'selected':''}>${l}</option>`).join('')}</select>
   <label for="rq_t">O que você comeu, com o peso</label><textarea id="rq_t" placeholder="150 g arroz branco&#10;120 g peito de frango grelhado&#10;100 g feijão carioca&#10;1 banana prata">${esc(rq.text)}</textarea>
   ${imgOK?'<label for="rq_f">Foto do prato (opcional)</label><input type="file" accept="image/*" id="rq_f">':''}
-  <div class="row" style="margin-top:12px"><button class="co" data-act="rqcalc" ${rq.busy?'disabled':''}>${rq.busy?'Calculando…':'Calcular calorias'}</button>${it?'<button class="ghost" data-act="rqclear">Limpar</button>':''}</div>
+  <div class="row" style="margin-top:12px"><button class="co" data-act="rqcalc" ${rq.busy?'disabled':''}>${rq.busy?'Calculando…':'Calcular calorias'}</button>${it?'<button class="ghost" data-act="rqclear">Limpar</button>':''}<button class="ghost" data-act="barcode" data-m="${m}">Código de barras</button></div>
   <p class="sm">${AI?'A IA estima pelos valores da TACO/TBCA. Confira os pesos antes de lançar.':'Cálculo pela TACO completa, no aparelho. Use gramas ou medidas caseiras: 2 ovos, 3 colheres de arroz, 1 concha de feijão. Toque no nome pra trocar o alimento.'}</p></div>
   ${it?`<div class="card"><div class="row sp"><h2 style="margin:0">Resultado</h2><span class="pill">${esc(rq.src)}</span></div>
    ${it.map((x,i)=>`<div class="li"><div style="flex:1"><button class="x" style="padding:0;min-height:0;text-align:left;color:var(--ink);font-weight:500" data-act="rqpick" data-i="${i}">${esc(x.n)} ✎</button>${x.miss?' <span class="sm" style="color:var(--co)">não encontrado: toque pra escolher</span>':x.typed&&src_local(rq)?`<div class="sm">você escreveu: ${esc(x.typed)}</div>`:''}<div class="sm num">${r0(x.k*x.g/100)} kcal · P${r0(x.p*x.g/100)} C${r0(x.c*x.g/100)} G${r0(x.f*x.g/100)}</div></div><input style="width:84px" inputmode="decimal" data-rg="${i}" value="${r0(x.g)}" aria-label="gramas"><span class="sm">g</span><button class="x" data-act="rqrm" data-i="${i}" aria-label="remover">✕</button></div>`).join('')}
@@ -318,7 +321,7 @@ Responda somente JSON: {"items":[{"n":"alimento","g":0,"k":0,"p":0,"c":0,"f":0,"
   try{const v=await AI.json(prompt,{modelTier:'quick'});const arr=(Array.isArray(v?.items)?v.items:[]).slice(0,4).map(cleanItem);if(!arr.length)throw {};
     showSubs(m,i,it,arr,'')}
   catch(e){showSubs(m,i,it,localSubs(it),aiErr(e)+' Mostrando equivalentes da TACO.')}}
-let subs=null;
+let subs=null,newCode='';
 function showSubs(m,i,it,arr,note){subs={m,i,arr};close();open(`<div class="row sp"><h2 style="margin:0">Trocar ${esc(it.n)}</h2><button class="x" data-act="close">✕</button></div><p class="sm">${note?esc(note)+' ':''}Peso ajustado pra mesmas calorias (${r0(it.k)} kcal).</p>${arr.length?arr.map((x,j)=>`<div class="li"><div><div>${r0(x.g)} g ${esc(x.n)}</div><div class="sm num">${r0(x.k*x.g/100)} kcal · P${r0(x.p*x.g/100)} C${r0(x.c*x.g/100)} G${r0(x.f*x.g/100)}</div></div><button class="sm2" data-act="subok" data-j="${j}">Trocar</button></div>`).join(''):'<p class="mute">Sem equivalentes na mesma categoria.</p>'}`)}
 
 // ---------- plano semanal e lista de compras
@@ -629,7 +632,7 @@ function vRotina(){const sub=S.rsub||'sono',seg=`<div class="row" style="gap:6px
 // ================= OURA RING (OAuth client-side, sem servidor e sem custo)
 const OURA_AUTH='https://cloud.ouraring.com/oauth/authorize',OURA_API='https://api.ouraring.com/v2/usercollection/';
 const REDIR=()=>location.origin+location.pathname;
-const otokRaw=()=>{try{return JSON.parse(localStorage.getItem('pulso_oura')||'null')}catch(e){return null}};
+const otokRaw=()=>{try{return JSON.parse(localStorage.getItem(K('pulso_oura'))||'null')}catch(e){return null}};
 const otok=()=>{const t=otokRaw();return t&&(t.r||t.exp>Date.now())?t:null};
 const OD=()=>(S.oura&&S.oura.d)||{};
 let ouraBusy=false,refreshing=null;
@@ -637,26 +640,26 @@ const PROXY_DEF='https://pulsos.leoantoniosaviano.workers.dev';
 const PXY=()=>((S.oura?.proxy||'').trim()||PROXY_DEF||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,'');
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64u=s=>{try{return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return ''}};
-const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem('pulso_oura',JSON.stringify(o))}catch(e){}save();return o};
+const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem(K('pulso_oura'),JSON.stringify(o))}catch(e){}save();return o};
 async function tokenCall(px,body){const r=await fetch(px+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw {code:r.status===500?'secret':'auth',msg:j.error_description||j.error||''};return j}
 // token válido; renova sozinho quando há token de renovação (modo com intermediário)
 async function getTok(){const t=otokRaw();if(!t)return null;if(t.exp>Date.now())return t.t;if(!t.r)return null;const px=PXY();if(!px)return null;
   if(!refreshing)refreshing=tokenCall(px,{grant_type:'refresh_token',refresh_token:t.r,client_id:(S.oura?.cid||'').trim()}).then(saveTok).finally(()=>{refreshing=null});
-  try{return (await refreshing).t}catch(e){if(e.code==='auth'){try{localStorage.removeItem('pulso_oura')}catch(x){}}throw e}}
+  try{return (await refreshing).t}catch(e){if(e.code==='auth'){try{localStorage.removeItem(K('pulso_oura'))}catch(x){}}throw e}}
 function ouraConnect(){const cid=(S.oura?.cid||'').trim();if(!cid)return toast('Cole o Client ID primeiro');const px=PXY();
   if(px){const st=toB(rnd(24)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.'+b64u(cid);
-    try{localStorage.setItem('pulso_oura_pending',JSON.stringify({st,at:Date.now()}))}catch(e){}save();clearInterval(claimT);claimT=setInterval(()=>{if(!document.hidden)ouraClaim()},3000);
+    try{localStorage.setItem(K('pulso_oura_pending'),JSON.stringify({st,at:Date.now()}))}catch(e){}save();clearInterval(claimT);claimT=setInterval(()=>{if(!document.hidden)ouraClaim()},3000);
     location.href=`${OURA_AUTH}?response_type=code&client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(px+'/oauth/callback')}&state=${encodeURIComponent(st)}&scope=${encodeURIComponent('email personal daily heartrate workout tag session spo2')}`;return}
-  const st=uid()+uid();try{localStorage.setItem('pulso_oura_state',st)}catch(e){}
+  const st=uid()+uid();try{localStorage.setItem(K('pulso_oura_state'),st)}catch(e){}
   location.href=`${OURA_AUTH}?response_type=token&client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(REDIR())}&state=${st}&scope=${encodeURIComponent('email personal daily heartrate workout tag session spo2')}`}
 // busca no intermediário o acesso deixado pelo login (sem copiar código)
 let claiming=false,claimT=null;
 addEventListener('focus',()=>ouraClaim());addEventListener('pageshow',()=>ouraClaim());
-async function ouraClaim(){const P=(()=>{try{return JSON.parse(localStorage.getItem('pulso_oura_pending')||'null')}catch(e){return null}})();
-  if(!P||claiming)return false;if(Date.now()-P.at>10*60000){try{localStorage.removeItem('pulso_oura_pending')}catch(e){}return false}
+async function ouraClaim(){const P=(()=>{try{return JSON.parse(localStorage.getItem(K('pulso_oura_pending'))||'null')}catch(e){return null}})();
+  if(!P||claiming)return false;if(Date.now()-P.at>10*60000){try{localStorage.removeItem(K('pulso_oura_pending'))}catch(e){}return false}
   const px=PXY();if(!px)return false;claiming=true;
   try{const r=await fetch(px+'/oauth/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:P.st})});
-    if(r.ok){const j=await r.json();if(j.access_token){saveTok(j);try{localStorage.removeItem('pulso_oura_pending')}catch(e){}save();clearInterval(claimT);claimT=null;toast('Oura conectado');render();ouraSync(45);return true}}}
+    if(r.ok){const j=await r.json();if(j.access_token){saveTok(j);try{localStorage.removeItem(K('pulso_oura_pending'))}catch(e){}save();clearInterval(claimT);claimT=null;toast('Oura conectado');render();ouraSync(45);return true}}}
   catch(e){}finally{claiming=false}
   if(!claimT)claimT=setInterval(()=>{if(!document.hidden)ouraClaim()},3000);return false}
 function showCode(o){setTimeout(()=>open(`<h2>Oura autorizado</h2><p>O login abriu fora do app. Se você usa o Pulso pelo ícone da tela de início, copie o código abaixo, volte pro app e cole em <b>Perfil → Oura Ring → Colar código</b>.</p><textarea readonly id="o_code" style="min-height:90px">${esc([o.t,o.exp,o.r||''].join('|'))}</textarea><div class="row" style="margin-top:10px"><button class="co" data-act="ocodecopy">Copiar código</button><button class="ghost" data-act="close">Fechar</button></div><p class="sm">Esse código dá acesso aos seus dados do Oura. Não compartilhe.</p>`),300)}
@@ -665,7 +668,7 @@ async function ouraCatch(){const q=new URLSearchParams(location.search),h=new UR
   const code=q.get('code'),err=q.get('error')||h.get('error'),tk=h.get('access_token');if(!code&&!tk&&!err)return false;
   const state=q.get('state')||h.get('state')||'';history.replaceState(null,'',location.pathname);
   if(err){toast('Oura: autorização negada');return false}
-  let st0='';try{st0=localStorage.getItem('pulso_oura_state')||'';localStorage.removeItem('pulso_oura_state')}catch(e){}
+  let st0='';try{st0=localStorage.getItem(K('pulso_oura_state'))||'';localStorage.removeItem(K('pulso_oura_state'))}catch(e){}
   if(st0&&state!==st0){toast('Oura: resposta inválida, tente conectar de novo');return false}
   let o;
   if(tk){o=saveTok({access_token:tk,expires_in:+h.get('expires_in')||2592000})}
@@ -674,7 +677,7 @@ async function ouraCatch(){const q=new URLSearchParams(location.search),h=new UR
     catch(e){toast(e.code==='secret'?'Falta o Client Secret no Cloudflare':'Oura recusou a troca do código; conecte de novo');return false}}
   if(!st0){showCode(o);return true}
   toast('Oura conectado');return true}
-async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem('pulso_oura')}catch(e){}save();if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
+async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem(K('pulso_oura'))}catch(e){}save();if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
   do{const px=PXY(),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
     const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
@@ -743,17 +746,17 @@ function ouraSettings(){const tk=otok(),cid=S.oura?.cid||'';
    <p class="sm">Status: <b>${tk?(tk.r?'conectado, renova sozinho':`conectado até ${new Date(tk.exp).toLocaleDateString('pt-BR')}`):'desconectado'}</b>. ${tk&&!tk.r?'Pra não expirar, configure o intermediário com o Client Secret e toque em Reconectar. ':''}Sincroniza sozinho ao abrir o app.</p></div>`}
 
 // ================= BLOQUEIO DO APP (Face ID via passkey do aparelho + PIN)
-const LK=()=>{try{return JSON.parse(localStorage.getItem('pulso_lock')||'null')}catch(e){return null}};
-const setLK=v=>{try{v?localStorage.setItem('pulso_lock',JSON.stringify(v)):localStorage.removeItem('pulso_lock')}catch(e){}save()};
+const LK=()=>{try{return JSON.parse(localStorage.getItem(K('pulso_lock'))||'null')}catch(e){return null}};
+const setLK=v=>{try{v?localStorage.setItem(K('pulso_lock'),JSON.stringify(v)):localStorage.removeItem(K('pulso_lock'))}catch(e){}save()};
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const toB=u=>btoa(String.fromCharCode(...new Uint8Array(u))),fromB=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function pinHash(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return toB(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:fromB(salt),iterations:210000},k,256))}
 let locked=false,hiddenAt=0,fails=0,waitUntil=0;
 function lockNow(){const L=LK();if(!L||!L.ph)return;locked=true;document.body.classList.add('locked');close();
   let ov=document.getElementById('lockov');if(!ov){ov=document.createElement('div');ov.id='lockov';document.body.appendChild(ov)}
-  ov.innerHTML=`<div style="max-width:340px;margin:0 auto;text-align:center"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--co)" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><h1 style="font-size:28px">Pulso bloqueado</h1>
+  ov.innerHTML=`<div style="max-width:340px;margin:0 auto;text-align:center"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--co)" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><h1 style="font-size:28px">Pulso bloqueado</h1>${profList().length>1?`<p class="sm">Perfil: <b>${esc((profList().find(p=>p.id===CUR)||{n:'Principal'}).n)}</b></p>`:''}
    ${L.cred?'<button class="co" style="width:100%;margin-bottom:12px" data-act="unfid">Desbloquear com Face ID</button>':''}
-   <input id="lk_pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" style="text-align:center;font-size:22px;letter-spacing:.3em"><button class="ghost" style="width:100%;margin-top:10px" data-act="unpin">Entrar com PIN</button><p class="sm" id="lk_msg"></p></div>`;
+   <input id="lk_pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" style="text-align:center;font-size:22px;letter-spacing:.3em"><button class="ghost" style="width:100%;margin-top:10px" data-act="unpin">Entrar com PIN</button><p class="sm" id="lk_msg"></p>${profList().length>1?`<div style="margin-top:18px">${profList().filter(p=>p.id!==CUR).map(p=>`<button class="ghost sm2" style="margin:4px" data-act="profgo" data-id="${esc(p.id)}">Entrar como ${esc(p.n)}</button>`).join('')}</div>`:''}</div>`;
   if(L.cred)setTimeout(()=>unlockFace(true),250)}
 function unlockOK(){locked=false;fails=0;document.body.classList.remove('locked');document.getElementById('lockov')?.remove();render()}
 async function unlockFace(auto){const L=LK();if(!L?.cred)return;try{const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:fromB(L.cred)}],userVerification:'required',timeout:60000}});if(a)unlockOK()}catch(e){if(!auto){const m=$('#lk_msg');if(m)m.textContent='Face ID não confirmou. Use o PIN.'}}}
@@ -911,6 +914,65 @@ async function askFree(){const q=$('#askq').value.trim();if(!q)return;const nq=n
     catch(e){m.a=(hit?answer(hit[0]):'<p class="mute">Não entendi.</p>')+`<p class="sm">${esc(aiErr(e))} Respondi com a análise local.</p>`}render();return}
   chat.push({q,a:hit?answer(hit[0]):`<p class="mute">Ainda não sei responder isso sem IA. Toque numa das perguntas acima, que cobrem proteína, refeições, treino, cargas, descanso, recuperação, sono, dieta, peso e rotina.</p>`});render()}
 
+// ================= CÓDIGO DE BARRAS (ZXing local + Open Food Facts, grátis)
+let zxP=null;const loadZX=()=>zxP||(zxP=new Promise((res,rej)=>{if(window.ZXing)return res(window.ZXing);const sc=document.createElement('script');sc.src='zxing.min.js';sc.onload=()=>res(window.ZXing);sc.onerror=()=>{zxP=null;rej(new Error('zx'))};document.head.appendChild(sc)}));
+async function decodeBarcode(file){const Z=await loadZX();const url=URL.createObjectURL(file);
+  try{const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128]);
+    const rd=new Z.MultiFormatReader();rd.setHints(hints);
+    for(const max of [1400,900,600])for(const rot of [0,90]){const s=Math.min(1,max/Math.max(im.width,im.height)),w=Math.round(im.width*s),h=Math.round(im.height*s),c=document.createElement('canvas');
+      c.width=rot?h:w;c.height=rot?w:h;const g=c.getContext('2d');if(rot){g.translate(h,0);g.rotate(Math.PI/2)}g.drawImage(im,0,0,w,h);
+      try{const r=rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))));if(r&&r.getText())return r.getText()}catch(e){}}
+    return null}finally{URL.revokeObjectURL(url)}}
+async function offLookup(code){const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_pt,brands,nutriments,serving_quantity`);
+  if(!r.ok)return null;const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product,n=p.nutriments||{},v=k=>{const x=+n[k];return isFinite(x)&&x>=0?x:0};
+  let kcal=v('energy-kcal_100g');if(!kcal&&v('energy_100g'))kcal=v('energy_100g')/4.184;
+  const name=String(p.product_name_pt||p.product_name||'').trim();if(!name&&!kcal)return null;
+  return {id:'b'+code,n:(name||'Produto '+code)+(p.brands?' ('+String(p.brands).split(',')[0].trim()+')':''),k:kcal,p:v('proteins_100g'),c:v('carbohydrates_100g'),f:v('fat_100g'),fb:v('fiber_100g'),
+    m:{na:v('sodium_100g')*1000,acu:v('sugars_100g'),sat:v('saturated-fat_100g')},src:'rótulo',code,por:+p.serving_quantity||null}}
+function barcodeSheet(m){open(`<div class="row sp"><h2 style="margin:0">Código de barras</h2><button class="x" data-act="close">✕</button></div>
+  <p class="sm">Tire uma foto nítida e de perto do código (ele lê no aparelho). Os dados vêm do Open Food Facts, uma base aberta: confira com o rótulo.</p>
+  <label class="btn co" style="display:flex;align-items:center;justify-content:center;margin:8px 0;cursor:pointer">Fotografar código<input type="file" accept="image/*" capture="environment" id="bc_f" data-m="${m}" style="display:none"></label>
+  <label>Ou digite os números</label><div class="row" style="flex-wrap:nowrap"><input id="bc_n" inputmode="numeric" placeholder="7891234567890"><button class="sm2" data-act="bcgo" data-m="${m}">Buscar</button></div><p id="bc_s" class="sm"></p>`)}
+async function barcodeFind(code,m){const st=$('#bc_s');code=String(code||'').replace(/\D/g,'');if(code.length<8){if(st)st.textContent='Código inválido.';return}
+  const mine=S.foods.find(f=>f.code===code);if(mine){close();return portionSheet(mine,m)}
+  if(st)st.textContent='Buscando '+code+'…';let f=null;try{f=await offLookup(code)}catch(e){if(st)st.textContent='Sem internet ou base fora do ar. Tente de novo.';return}
+  if(!f){close();open(`<h2>Produto não encontrado</h2><p class="mute">O código ${esc(code)} não está no Open Food Facts. Cadastre pelos valores do rótulo:</p><button class="co" data-act="newfood" data-code="${esc(code)}">Cadastrar alimento</button> <button class="ghost" data-act="close">Fechar</button>`);return}
+  S.foods.unshift(f);save();close();toast('Produto salvo nos seus alimentos');portionSheet(f,m)}
+
+// ================= PERFIS NO MESMO APARELHO
+const profList=()=>{try{const a=JSON.parse(localStorage.getItem('pulso_profiles')||'null');if(Array.isArray(a)&&a.length)return a}catch(e){}return [{id:'',n:'Principal'}]};
+const setProfList=a=>{try{localStorage.setItem('pulso_profiles',JSON.stringify(a))}catch(e){}};
+function switchProfile(id){save();try{id?localStorage.setItem('pulso_cur',id):localStorage.removeItem('pulso_cur')}catch(e){}location.replace(location.pathname)}
+function profilesCard(){const L=profList(),me=L.find(p=>p.id===CUR)||{n:'Principal'};
+  return `<div class="card"><div class="row sp"><h2 style="margin:0">Perfis neste aparelho</h2><button class="sm2" data-act="profnew">+ Novo</button></div>
+  <p class="sm" style="margin-top:4px">Você está em <b>${esc(me.n)}</b>. Cada perfil tem dados, Oura e bloqueio próprios; um não vê o do outro.</p>
+  ${L.map(p=>`<div class="li"><span>${esc(p.n)}${p.id===CUR?' <span class="pill">atual</span>':''}</span>${p.id===CUR?(p.id?'<button class="ghost sm2" data-act="profdel">Excluir</button>':''):`<button class="sm2" data-act="profgo" data-id="${esc(p.id)}">Entrar</button>`}</div>`).join('')}
+  ${L.length>1&&!LK()?'<p class="sm" style="color:var(--co)">Ative o bloqueio (Segurança) pra outro perfil não abrir o seu.</p>':''}</div>`}
+async function deleteProfileData(){const ids=(S.photos||[]).map(p=>p.id);try{await idbDo('readwrite',st=>{ids.forEach(i=>st.delete(i));return null})}catch(e){}
+  try{await idbKV('readwrite',st=>{for(const k of ['state','pulso_oura','pulso_lock'])st.delete(K(k));return null})}catch(e){}
+  for(const k of ['pulso','pulso_oura','pulso_lock','pulso_oura_pending','pulso_oura_state'])try{localStorage.removeItem(K(k))}catch(e){}}
+
+// ================= BACKUP COMPLETO (com fotos)
+async function fullBackup(){const o=JSON.parse(JSON.stringify(S));if(o.cfg)delete o.cfg.key;o.__fotos={};
+  for(const p of S.photos||[]){const v=await photoSrc(p.id);if(v)o.__fotos[p.id]=v}
+  const bl=new Blob([JSON.stringify(o)],{type:'application/json'}),u=URL.createObjectURL(bl),el=document.createElement('a');el.href=u;el.download='pulso-backup-completo-'+dk()+'.json';document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast(`Backup com ${Object.keys(o.__fotos).length} foto(s) gerado`)}
+async function restorePhotos(map){let n=0;for(const [id,v] of Object.entries(map||{}))if(typeof v==='string'&&v.startsWith('data:image/')){try{await idbDo('readwrite',st=>st.put(v,id));photoCache[id]=v;n++}catch(e){}}return n}
+
+// ================= AJUSTE AUTOMÁTICO DE METAS
+// gasto real ≈ média consumida − (variação da tendência de peso × 7700 kcal/kg) ÷ dias
+function realTDEE(){const t=dk(),a=addDays(t,-27),fed=periodKeys(a,t).filter(k=>totals(k).k>600),tr=trend().filter(x=>x.d>=a);
+  if(fed.length<14||tr.length<6)return {ok:false,fed:fed.length,w:tr.length};
+  const days=Math.max(14,(new Date(tr.at(-1).d)-new Date(tr[0].d))/864e5),dW=tr.at(-1).t-tr[0].t,intake=avg(fed.map(k=>totals(k).k));
+  const est=intake-dW*7700/days,oura=avg(periodKeys(a,t).map(k=>OD()[k]?.tcal||null));return {ok:true,est,intake,dW,days,fed:fed.length,w:tr.length,oura}}
+function adjustCard(){const T=targets();if(!T)return '';const R=realTDEE(),off=+S.prof.kcalOff||0;
+  if(!R.ok)return `<div class="card"><h2>Ajuste automático das metas</h2><p class="sm" style="margin:0">Precisa de 14 dias com refeições registradas e 6 pesagens nas últimas 4 semanas (agora: ${R.fed} dias e ${R.w} pesagens). Aí o app calcula seu gasto real pelo que você comeu e como o peso mudou.</p>${off?`<p class="sm">Ajuste atual: ${off>0?'+':''}${off} kcal. <button class="ghost sm2" data-act="adjreset">Desfazer</button></p>`:''}</div>`;
+  const base=T.get-off,ratio=T.kcal/(T.get||1),sugK=Math.round(R.est*ratio/10)*10,newOff=Math.max(-600,Math.min(600,Math.round((R.est-base)/10)*10)),diff=newOff-off;
+  return `<div class="card"><h2>Ajuste automático das metas</h2>
+   <div class="li"><span>Gasto pela fórmula</span><span class="num">${r0(base)} kcal</span></div><div class="li"><span>Gasto real estimado (4 sem.)</span><b class="num">${r0(R.est)} kcal</b></div>${R.oura?`<div class="li"><span>Gasto pelo Oura</span><span class="num">${r0(R.oura)} kcal</span></div>`:''}
+   <p class="sm">Você comeu em média ${r0(R.intake)} kcal e a tendência de peso mudou ${R.dW>0?'+':''}${c1(R.dW)} kg em ${r0(R.days)} dias. Margem de erro de ±150–250 kcal.</p>
+   ${Math.abs(diff)>=120?`<p>Sugestão: meta de <b>${r0(sugK)} kcal</b> (${diff>0?'+':''}${diff} kcal no ajuste).</p><div class="row"><button class="co sm2" data-act="adjapply" data-v="${newOff}">Aplicar</button>${off?'<button class="ghost sm2" data-act="adjreset">Voltar pra fórmula</button>':''}</div>`:`<p class="sm">A meta atual já está coerente com o seu gasto real.${off?` Ajuste em uso: ${off>0?'+':''}${off} kcal.`:''}</p>`}</div>`}
+
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
   return `<h1>Corpo</h1>
@@ -929,26 +991,26 @@ function drawW(){const s=$('#wch');if(!s)return;const tr=trend().slice(-60);cons
   draw();const ro=new ResizeObserver(draw);ro.observe(s)}
 
 function vPerfil(){const p=S.prof,T=targets();const o=(v,l,cur)=>`<option value="${v}" ${String(cur)===String(v)?'selected':''}>${l}</option>`;
-  return `<h1>Perfil e metas</h1><div class="card"><div class="g2"><div><label>Sexo biológico</label><select data-p="sexo">${o('m','Masculino',p.sexo)}${o('f','Feminino',p.sexo)}</select></div><div><label>Idade</label><input inputmode="numeric" data-p="idade" value="${esc(p.idade)}"></div>
+  return `<h1>Perfil e metas</h1>${profilesCard()}<div class="card"><div class="g2"><div><label>Sexo biológico</label><select data-p="sexo">${o('m','Masculino',p.sexo)}${o('f','Feminino',p.sexo)}</select></div><div><label>Idade</label><input inputmode="numeric" data-p="idade" value="${esc(p.idade)}"></div>
    <div><label>Altura (cm)</label><input inputmode="numeric" data-p="alt" value="${esc(p.alt)}"></div><div><label>Peso (kg)</label><input inputmode="decimal" data-p="peso" value="${esc(p.peso)}" placeholder="${lastW()||''}"></div></div>
    <label>Nível de atividade</label><select data-p="ativ">${o(1.2,'Sedentário (escritório, pouco movimento)',p.ativ)}${o(1.375,'Leve (treina 1–3x/semana)',p.ativ)}${o(1.55,'Moderado (treina 3–5x/semana)',p.ativ)}${o(1.725,'Alto (treina 6–7x/semana)',p.ativ)}</select>
    <label>Objetivo</label><select data-p="obj">${o('emagrecer','Emagrecimento',p.obj)}${o('hipertrofia','Hipertrofia',p.obj)}${o('recomp','Recomposição corporal',p.obj)}${o('manter','Manutenção',p.obj)}${o('condic','Condicionamento',p.obj)}${o('saude','Saúde e longevidade',p.obj)}</select>
    <label>Restrições, alergias e alimentos a evitar</label><textarea data-p="restr" style="min-height:70px" placeholder="Ex.: intolerância à lactose, não como camarão">${esc(p.restr||'')}</textarea>
    <label>Preferências alimentares</label><textarea data-p="pref" style="min-height:70px" placeholder="Ex.: gosto de ovos no café, almoço com arroz e feijão, nada de peixe">${esc(p.pref||'')}</textarea><p class="sm">A IA respeita esses campos nas sugestões, substituições e no plano.</p></div>
   ${T?`<div class="card"><h2>Suas metas calculadas</h2>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
-   <p class="sm">TMB pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>`:''}
+   <p class="sm">TMB pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>${adjustCard()}`:''}
   ${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA, usando a TACO no aparelho. Com uma chave da API da Anthropic, o app passa a estimar por foto, entender descrições livres e montar planos mais variados. Se a IA falhar, ele volta pro modo local sozinho.</p>
    <label>Chave da API (console.anthropic.com)</label><input type="password" id="ai_k" value="${esc(S.cfg?.key||'')}" placeholder="sk-ant-…" autocomplete="off">
    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap"><input type="checkbox" style="width:20px;min-height:20px" id="ai_on" ${S.cfg?.on===false?'':'checked'}> Usar IA quando houver chave</label>
    <div class="row" style="margin-top:8px"><button class="co sm2" data-act="aisave">Salvar</button><button class="ghost sm2" data-act="aitest">Testar</button>${S.cfg?.key?'<button class="ghost sm2" data-act="aidel">Remover chave</button>':''}</div>
    <p class="sm">Status: <b>${AI?'IA ativa':'modo local'}</b>. A chave fica só neste aparelho e nunca vai pro backup; quem usar seu celular desbloqueado poderia usá-la, então defina um limite de gasto mensal no console da Anthropic.</p></div>
-  <div class="card"><h2>Seus dados</h2><div class="row"><button class="ghost sm2" data-act="export">Baixar backup</button><label class="btn ghost sm2" style="display:inline-flex;align-items:center;margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;border-radius:11px;cursor:pointer">Restaurar backup<input type="file" accept="application/json,.json" id="imp" style="display:none"></label><button class="ghost sm2" data-act="wipe">Apagar tudo</button></div><p class="sm">Os dados ficam salvos neste aparelho, sem conta e sem servidor. Faça um backup de vez em quando (ele vai pra pasta Arquivos) e use Restaurar pra levar pra outro aparelho.</p></div></div>`}
+  <div class="card"><h2>Seus dados</h2><div class="row"><button class="ghost sm2" data-act="export">Baixar backup</button><button class="ghost sm2" data-act="fullbk">Backup com fotos</button><label class="btn ghost sm2" style="display:inline-flex;align-items:center;margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;border-radius:11px;cursor:pointer">Restaurar backup<input type="file" accept="application/json,.json" id="imp" style="display:none"></label><button class="ghost sm2" data-act="wipe">Apagar tudo</button></div><p class="sm">Os dados ficam salvos neste aparelho, sem conta e sem servidor. Faça um backup de vez em quando (ele vai pra pasta Arquivos) e use Restaurar pra levar pra outro aparelho.</p></div></div>`}
 
 // ---------- folhas (modais)
-function open(html){sheet=document.createElement('div');sheet.className='sheet';sheet.innerHTML=`<div role="dialog" aria-modal="true">${html}</div>`;sheet.addEventListener('click',e=>{if(e.target===sheet)close()});document.body.appendChild(sheet);const f=sheet.querySelector('input');if(f)f.focus()}
+function open(html){close();sheet=document.createElement('div');sheet.className='sheet';sheet.innerHTML=`<div role="dialog" aria-modal="true">${html}</div>`;sheet.addEventListener('click',e=>{if(e.target===sheet)close()});document.body.appendChild(sheet);const f=sheet.querySelector('input');if(f)f.focus()}
 function close(){if(sheet){sheet.remove();sheet=null}}
 function foodSheet(m,pickIdx){
-  open(`<div class="row sp"><h2 style="margin:0">Adicionar em ${MEALS.find(x=>x[0]===m)[1]}</h2><button class="x" data-act="close">✕</button></div><input id="fq" placeholder="Buscar alimento"><div id="fl"></div>`);
+  open(`<div class="row sp"><h2 style="margin:0">Adicionar em ${MEALS.find(x=>x[0]===m)[1]}</h2><button class="x" data-act="close">✕</button></div><div class="row" style="flex-wrap:nowrap"><input id="fq" placeholder="Buscar alimento"><button class="ghost sm2" data-act="barcode" data-m="${m}" style="flex:none">Código</button></div><div id="fl"></div>`);
   const list=q=>{$('#fl').innerHTML=searchFoods(q,40).map(f=>`<div class="li"><div><div>${esc(f.n)}</div><div class="sm num">${r0(f.k)} kcal/100 g · ${esc(f.src)}</div></div><button class="sm2" data-act="${pickIdx!=null?'rqpick2':'pick'}" data-id="${esc(f.id)}" data-m="${m}" data-i="${pickIdx??''}">Usar</button></div>`).join('')||'<p class="mute">Nada encontrado. Cadastre o alimento.</p>'};
   list('');$('#fq').addEventListener('input',e=>list(e.target.value))}
 function portionSheet(f,m){open(`<h2>${esc(f.n)}</h2><label>Quantidade (g ou ml)</label><input id="pg" inputmode="decimal" value="100"><p class="sm" id="pv"></p><div class="row"><button class="co" data-act="addit" data-id="${esc(f.id)}" data-m="${m}">Adicionar</button><button class="ghost" data-act="close">Cancelar</button></div>`);
@@ -961,6 +1023,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
    close,loadprog:loadProg,
+   barcode:()=>barcodeSheet(b.dataset.m||autoMeal()),bcgo:()=>barcodeFind($('#bc_n').value,b.dataset.m),
+   profnew:()=>open(`<h2>Novo perfil</h2><label>Nome</label><input id="pf_n" placeholder="Ex.: Mãe" maxlength="30"><p class="sm">O app abre no perfil novo, vazio. Peça pra pessoa ativar o próprio bloqueio em Perfil → Segurança.</p><div class="row"><button class="co" data-act="profnew2">Criar e entrar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
+   profnew2:()=>{const n=$('#pf_n').value.trim();if(!n)return toast('Dê um nome');const id='p'+uid();setProfList([...profList(),{id,n:n.slice(0,30)}]);switchProfile(id)},
+   profgo:()=>switchProfile(b.dataset.id),
+   profdel:()=>open(`<h2>Excluir este perfil?</h2><p class="mute">Apaga todos os dados, fotos e a conexão do Oura deste perfil neste aparelho. Não dá pra desfazer.</p><div class="row"><button class="co" data-act="profdel2">Excluir</button><button class="ghost" data-act="close">Cancelar</button></div>`),
+   profdel2:async()=>{await ouraRevoke();await deleteProfileData();setProfList(profList().filter(p=>p.id!==CUR));try{localStorage.removeItem('pulso_cur')}catch(e){}location.replace(location.pathname)},
+   adjapply:()=>{S.prof.kcalOff=+b.dataset.v;save();render();toast('Meta ajustada')},adjreset:()=>{S.prof.kcalOff=0;save();render();toast('Voltou pra fórmula')},
+   fullbk:fullBackup,
    relk:()=>{S.relK=b.dataset.v;render()},relcsv:relCSV,relpdf:()=>{try{window.print()}catch(e){toast('Use Compartilhar → Imprimir pra salvar em PDF')}},
    ask:()=>{const q=QS.find(x=>x[0]===b.dataset.v);chat.push({q:q[1],a:answer(q[0])});render();scrollTo(0,0)},askfree:askFree,
    unfid:()=>unlockFace(false),unpin:unlockPin,locknow:lockNow,
@@ -973,7 +1043,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim(),proxy:$('#o_px').value.trim()};save();ouraConnect()},osync:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}ouraSync(45)},
    ooff:async()=>{await ouraRevoke();render();toast('Oura desconectado; os dados já baixados continuam')},
    ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
-   opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}save();$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
+   opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem(K('pulso_oura'),JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}save();$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
    otest:async()=>{const px=($('#o_px')?.value||'').trim().replace(/\/+$/,'')||PXY();S.oura={...(S.oura||{}),proxy:px,cid:($('#o_cid')?.value||'').trim()};save();const out=[];
      try{const r=await fetch(px+'/v2/usercollection/daily_sleep');out.push(r.status===401?'✓ Intermediário respondendo':'⚠ Intermediário respondeu '+r.status+' (esperado 401)')}catch(e){out.push('✗ Não alcancei o intermediário em '+px+'. Confira o endereço, a internet, ou se o Worker está publicado.')}
      const t=otokRaw();out.push(t?(t.r?'✓ Login do Oura salvo (renovável)':t.exp>Date.now()?'✓ Login do Oura salvo (expira '+new Date(t.exp).toLocaleDateString('pt-BR')+')':'✗ Login do Oura expirado: toque em Reconectar'):'✗ Sem login do Oura: toque em Conectar');
@@ -1041,8 +1111,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    usefav:()=>open(`<div class="row sp"><h2 style="margin:0">Favoritas</h2><button class="x" data-act="close">✕</button></div>${S.favs.map(f=>`<div class="li"><div><div>${esc(f.n)}</div><div class="sm num">${r0(f.items.reduce((a,b)=>a+b.k,0))} kcal · ${f.items.length} itens</div></div><div class="row"><button class="x" data-act="rmfav" data-id="${f.id}">✕</button><button class="sm2" data-act="usefav2" data-id="${f.id}" data-m="${b.dataset.m}">Usar</button></div></div>`).join('')}`),
    usefav2:()=>{const f=S.favs.find(x=>x.id===b.dataset.id);(D.meals[b.dataset.m]||(D.meals[b.dataset.m]=[])).push(...f.items.map(x=>({...x})));save();close();render()},
    rmfav:()=>{S.favs=S.favs.filter(x=>x.id!==b.dataset.id);save();close()},
-   newfood:()=>open(`<h2>Novo alimento</h2><p class="sm">Valores por 100 g (copie do rótulo).</p><label>Nome</label><input id="nf_n"><div class="g2">${[['k','Calorias (kcal)'],['p','Proteína (g)'],['c','Carboidrato (g)'],['f','Gordura (g)'],['fb','Fibras (g)']].map(([k,l])=>`<div><label>${l}</label><input id="nf_${k}" inputmode="decimal"></div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="co" data-act="newfood2">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
-   newfood2:()=>{const n=$('#nf_n').value.trim();if(!n)return toast('Dê um nome');const v=k=>+String($('#nf_'+k).value).replace(',','.')||0;S.foods.unshift({id:'u'+uid(),n,k:v('k'),p:v('p'),c:v('c'),f:v('f'),fb:v('fb'),src:'meu'});save();close();toast('Alimento cadastrado')},
+   newfood:()=>{newCode=b.dataset.code||'';open(`<h2>Novo alimento</h2>${newCode?`<p class="sm">Código ${esc(newCode)}</p>`:''}<p class="sm">Valores por 100 g (copie do rótulo).</p><label>Nome</label><input id="nf_n"><div class="g2">${[['k','Calorias (kcal)'],['p','Proteína (g)'],['c','Carboidrato (g)'],['f','Gordura (g)'],['fb','Fibras (g)']].map(([k,l])=>`<div><label>${l}</label><input id="nf_${k}" inputmode="decimal"></div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="co" data-act="newfood2">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`)},
+   newfood2:()=>{const n=$('#nf_n').value.trim();if(!n)return toast('Dê um nome');const v=k=>+String($('#nf_'+k).value).replace(',','.')||0;S.foods.unshift({id:'u'+uid(),n,k:v('k'),p:v('p'),c:v('c'),f:v('f'),fb:v('fb'),src:'meu',...(newCode?{code:newCode}:{})});newCode='';save();close();toast('Alimento cadastrado')},
    newficha:()=>fichaSheet(null),editficha:()=>fichaSheet(S.fichas.find(f=>f.id===b.dataset.id)),
    saveficha:()=>{const n=$('#fi_n').value.trim(),ex=$('#fi_e').value.split('\n').map(l=>l.split(';').map(s=>s.trim())).filter(p=>p[0]).map(p=>({n:p[0],sets:Math.max(1,parseInt(p[1])||3),reps:p[2]||''}));if(!n||!ex.length)return toast('Preencha nome e exercícios');const id=b.dataset.id;if(id){Object.assign(S.fichas.find(f=>f.id===id),{name:n,ex})}else S.fichas.push({id:uid(),name:n,ex});save();close();render()},
    delficha:()=>{S.fichas=S.fichas.filter(f=>f.id!==b.dataset.id);save();close();render()},
@@ -1067,13 +1137,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    rqpick:()=>foodSheet($('#rq_m')?.value||autoMeal(),+b.dataset.i),
    rqpick2:()=>{const f=findFood(b.dataset.id),i=+b.dataset.i,x=rq.items[i];rq.text=$('#rq_t')?.value??rq.text;rq.items[i]={n:f.n,g:x.g,k:f.k,p:f.p,c:f.c,f:f.f,fb:f.fb,m:f.m,typed:x.typed};close();render()},
    wipe:()=>open(`<h2>Apagar todos os dados?</h2><p class="mute">Isso remove refeições, treinos, pesos, medidas e fotos deste aparelho. Não dá pra desfazer.</p><div class="row"><button class="co" data-act="wipe2">Apagar tudo</button><button class="ghost" data-act="close">Cancelar</button></div>`),
-   wipe2:async()=>{await ouraRevoke();setLK(null);try{indexedDB.deleteDatabase('pulso')}catch(e){}for(const k in photoCache)delete photoCache[k];S=def();save();close();tab='inicio';render()}
+   wipe2:async()=>{await ouraRevoke();setLK(null);await deleteProfileData();for(const k in photoCache)delete photoCache[k];S=def();save();close();tab='inicio';render()}
   };
   if(acts[a])acts[a]()});
 function fichaSheet(f){open(`<h2>${f?'Editar ficha':'Nova ficha'}</h2><label>Nome</label><input id="fi_n" value="${esc(f?.name||'')}" placeholder="Treino A – Peito e tríceps"><label>Exercícios, um por linha: nome; séries; repetições</label><textarea id="fi_e" placeholder="Supino reto; 4; 6-8&#10;Supino inclinado halteres; 3; 8-10&#10;Tríceps corda; 3; 10-12">${esc(f?f.ex.map(e=>e.n+'; '+e.sets+'; '+e.reps).join('\n'):'')}</textarea><div class="row" style="margin-top:12px"><button class="co" data-act="saveficha" data-id="${f?f.id:''}">Salvar</button>${f?`<button class="ghost" data-act="delficha" data-id="${f.id}">Excluir</button>`:''}<button class="ghost" data-act="close">Cancelar</button></div>`)}
 function lastSets(n){for(let i=S.sessions.length-1;i>=0;i--){const e=S.sessions[i].ex.find(x=>x.n===n);if(e)return e.sets}return []}
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.id==='imp'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o||typeof o!=='object'||!o.prof)throw 0;const key=S.cfg?.key;S=Object.assign(def(),o);if(key)S.cfg={...(S.cfg||{}),key};save();setupAI();render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}};fr.readAsText(t.files[0]);return}
+  if(t.id==='bc_f'&&t.files[0]){const st=$('#bc_s');if(st)st.textContent='Lendo o código…';decodeBarcode(t.files[0]).then(c=>{if(c){$('#bc_n').value=c;barcodeFind(c,t.dataset.m)}else if(st)st.textContent='Não consegui ler. Tente mais perto, com luz, ou digite os números.'}).catch(()=>{if(st)st.textContent='Leitor indisponível agora; digite os números.'});return}
+  if(t.id==='imp'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o||typeof o!=='object'||!o.prof)throw 0;const fotos=o.__fotos;delete o.__fotos;if(fotos)restorePhotos(fotos).then(n=>n&&toast(n+' foto(s) restaurada(s)'));const key=S.cfg?.key;S=Object.assign(def(),o);if(key)S.cfg={...(S.cfg||{}),key};save();setupAI();render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}};fr.readAsText(t.files[0]);return}
   if(t.dataset.hab){const d=day(dk());(d.hab||(d.hab={}))[t.dataset.hab]=t.checked;save()}
   else if(t.dataset.f==='ocid'){S.oura={...(S.oura||{}),cid:t.value.trim()};save();toast('Client ID salvo')}
   else if(t.id==='o_px'){S.oura={...(S.oura||{}),proxy:t.value.trim()};save();toast('Endereço salvo')}
