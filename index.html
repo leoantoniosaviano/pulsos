@@ -180,7 +180,7 @@ function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setIt
 function idbKV(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
 async function restoreIDB(){try{for(const k of [K('pulso_oura'),K('pulso_lock')]){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
   try{const j=await idbKV('readonly',st=>st.get(K('state')));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem(K('pulso'),j)}catch(e){}return true}}catch(e){}return false}
-async function boot(){setupAI();if(LK())lockNow();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function boot(){setupAI();if(LK())lockNow();if(importHash())save();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
 const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
@@ -209,7 +209,7 @@ function ring(r,val,goal,col){const C=2*Math.PI*r,p=goal?Math.min(val/goal,1):0;
 function mbar(l,v,g,col,u='g'){const p=g?Math.min(100,v/g*100):0;return `<div style="margin:8px 0"><div class="row sp sm"><span>${l}</span><span class="num">${r0(v)}${g?' / '+r0(g):''} ${u}</span></div><div class="bar"><i style="width:${p}%;background:${col}"></i></div></div>`}
 function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   const hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-  if(!T)return `${moveCard()}<p class="mute">${hoje}</p><h1>Bem-vindo, vamos configurar</h1><div class="card"><p>Preencha idade, altura, peso e objetivo no Perfil para calcular suas metas. Nada aqui usa dados de exemplo.</p><button class="co" data-tab="perfil">Ir para o Perfil</button></div>`;
+  if(!T)return `<p class="mute">${hoje}</p><h1>Bem-vindo, vamos configurar</h1><div class="card"><p>Preencha idade, altura, peso e objetivo no Perfil para calcular suas metas. Nada aqui usa dados de exemplo.</p><button class="co" data-tab="perfil">Ir para o Perfil</button></div>`;
   const rest=T.kcal-t.k,next=nextFicha(),todaySess=S.sessions.filter(s=>s.d===k);
   const rec=[];const fp=T.P-t.p;
   if(fp>25)rec.push(`Faltam cerca de ${r0(fp)} g de proteína hoje. Uma porção de 150 g de frango grelhado cobre uns 48 g.`);
@@ -779,13 +779,13 @@ const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)
 const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:8px;flex:none;transform:translateY(-1px)"></span>`;
 const G='var(--gr)',A='var(--am)',R='var(--co)',N='var(--mute)';
 // ---- resumo direto do dia
-function moveCard(){if(location.hostname.endsWith('github.io'))return `<div class="card" style="border-color:var(--co)"><h2>O Pulso mudou de endereço</h2>
-  <p style="margin:0 0 8px"><b>1.</b> Toque em Copiar meus dados.<br><b>2.</b> Abra <b>pulsos.leoantoniosaviano.workers.dev</b> no Safari e adicione à tela de início.<br><b>3.</b> Abra o ícone novo e toque em Colar dados.<br><b>4.</b> Apague este ícone antigo.</p>
-  <button class="co" style="width:100%" data-act="movecopy">Copiar meus dados</button><p class="sm">Leva perfil, registros, treinos e o Oura. ${(S.photos||[]).length?'Fotos: use Backup com fotos e restaure no novo.':''}</p></div>`;
-  if(!S.prof.idade&&!S.prof.alt&&!S.sessions.length&&!S.weights.length)return `<div class="card"><h2>Veio do endereço antigo?</h2><p class="sm" style="margin-top:0">Toque em Colar dados depois de copiar no app antigo.</p><button class="co" style="width:100%" data-act="movepaste">Colar dados</button><textarea id="mv_t" placeholder="ou cole aqui manualmente" style="margin-top:8px;min-height:60px"></textarea><button class="ghost sm2" data-act="movepaste2" style="margin-top:6px">Importar o texto colado</button></div>`;return ''}
-const movePayload=()=>{save();const o=JSON.parse(JSON.stringify(S));if(o.cfg)delete o.cfg.key;return 'PULSO1:'+b64u(JSON.stringify({v:1,S:o,oura:otokRaw()}))};
-function importPayload(txt){txt=String(txt||'').trim();const i=txt.indexOf('PULSO1:');if(i<0){toast('Não achei os dados no texto colado');return false}
-  try{const p=JSON.parse(ub64u(txt.slice(i+7).split(/\s/)[0]));if(!p||!p.S||!p.S.prof)throw 0;S=Object.assign(def(),p.S);save();if(p.oura&&p.oura.t){try{localStorage.setItem(K('pulso_oura'),JSON.stringify(p.oura))}catch(e){}save()}setupAI();render();toast('Dados importados!');setTimeout(()=>ouraSync(5),500);return true}catch(e){toast('Texto incompleto; copie de novo no app antigo');return false}}
+function moveCard(){if(!location.hostname.endsWith('github.io'))return '';
+  return `<div class="card" style="border-color:var(--co)"><h2>O Pulso mudou de endereço</h2><p style="margin:0 0 10px">Agora ele fica no seu Cloudflare, com o código privado. Toque abaixo pra levar seus dados e o Oura. Depois, adicione o novo endereço à tela de início e apague este ícone.</p><button class="co" style="width:100%" data-act="moveapp">Levar meus dados pro novo endereço</button>${(S.photos||[]).length?'<p class="sm">As fotos não vão por aqui: use Perfil → Backup com fotos e restaure no novo.</p>':''}</div>`}
+function moveApp(){save();const o=JSON.parse(JSON.stringify(S));if(o.cfg)delete o.cfg.key;const pay={v:1,S:o,oura:otokRaw()};
+  const u=NEW_HOME+'#importar='+b64u(JSON.stringify(pay));(window.__go||(x=>{location.href=x}))(u)}
+function importHash(){const h=location.hash;if(!h.startsWith('#importar='))return false;history.replaceState(null,'',location.pathname);
+  try{const p=JSON.parse(ub64u(h.slice(10)));if(!p||!p.S||!p.S.prof)throw 0;if((S.ts||0)>(p.S.ts||0)&&Object.keys(S.days||{}).length){toast('Este endereço já tem dados mais novos; nada foi sobrescrito');return false}
+    S=Object.assign(def(),p.S);save();if(p.oura&&p.oura.t){try{localStorage.setItem(K('pulso_oura'),JSON.stringify(p.oura))}catch(e){}}setupAI();toast('Dados trazidos! Agora adicione à tela de início');return true}catch(e){toast('Não consegui importar; use o backup');return false}}
 function dayBrief(k){const T=targets(),t=totals(k),d=day(k),o=OD()[k]||{},L=[];
   const sl=sleepOf(k);if(sl){const m=sleepDur(sl),g=(S.sleepGoal||8)*60;L.push([m>=g-30?G:m>=g-90?A:R,`Sono ${fmtDur(m)}${o.ss!=null?` · nota ${o.ss}`:''}`])}
   const rc=recovery(k);if(rc.lvl)L.push([rc.col==='var(--gr)'?G:rc.col==='var(--am)'?A:R,`${rc.lvl}${o.rd!=null?` · prontidão ${o.rd}`:''}`]);
@@ -1030,10 +1030,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,
-   movecopy:()=>{const t=movePayload();navigator.clipboard.writeText(t).then(()=>toast('Copiado! Agora abra o novo endereço'),()=>open(`<h2>Copie este texto</h2><textarea readonly style="min-height:160px">${esc(t)}</textarea><button class="ghost" data-act="close">Fechar</button>`))},
-   movepaste:()=>{(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(importPayload,()=>toast('Não deu pra ler a área de transferência: cole no campo abaixo'))},
-   movepaste2:()=>importPayload($('#mv_t').value),
+   close,loadprog:loadProg,moveapp:moveApp,
    barcode:()=>barcodeSheet(b.dataset.m||autoMeal()),bcgo:()=>barcodeFind($('#bc_n').value,b.dataset.m),
    profnew:()=>open(`<h2>Novo perfil</h2><label>Nome</label><input id="pf_n" placeholder="Ex.: Mãe" maxlength="30"><p class="sm">O app abre no perfil novo, vazio. Peça pra pessoa ativar o próprio bloqueio em Perfil → Segurança.</p><div class="row"><button class="co" data-act="profnew2">Criar e entrar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    profnew2:()=>{const n=$('#pf_n').value.trim();if(!n)return toast('Dê um nome');const id='p'+uid();setProfList([...profList(),{id,n:n.slice(0,30)}]);switchProfile(id)},
