@@ -634,7 +634,7 @@ function ouraCatch(){const h=location.hash;if(!h||!/access_token=|error=/.test(h
   if(!st0){setTimeout(()=>open(`<h2>Oura autorizado</h2><p>O login abriu fora do app. Se você usa o Pulso pelo ícone da tela de início, copie o código abaixo, volte pro app e cole em <b>Perfil → Oura Ring → Colar código</b>.</p><textarea readonly id="o_code" style="min-height:90px">${esc(tkn+'|'+exp)}</textarea><div class="row" style="margin-top:10px"><button class="co" data-act="ocodecopy">Copiar código</button><button class="ghost" data-act="close">Fechar</button></div><p class="sm">Esse código dá acesso aos seus dados do Oura por 30 dias. Não compartilhe.</p>`),300);return true}
   toast('Oura conectado');return true}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
-  do{const u=new URL(OURA_API+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
+  do{const px=(S.oura?.proxy||'').trim().replace(/\/+$/,''),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
     const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
     const j=await r.json();out.push(...(j.data||[]));next=j.next_token}while(next&&++guard<10);return out}
 const hm=iso=>{const m=String(iso||'').match(/T(\d{2}:\d{2})/);return m?m[1]:''};
@@ -652,7 +652,7 @@ async function ouraSync(days){const tk=otok();if(!tk)return toast('Conecte o Our
     const wd={};wo.forEach(x=>{const k=x.day;if(!k)return;const min=x.start_datetime&&x.end_datetime?Math.round((new Date(x.end_datetime)-new Date(x.start_datetime))/60000):0;(wd[k]||(wd[k]=[])).push({a:String(x.activity||'treino').replace(/_/g,' '),cal:Math.round(x.calories||0),min,int:x.intensity||'',src:x.source||''})});
     for(const k in wd)g(k).wo=wd[k];
     S.oura={...(S.oura||{}),d,last:Date.now()};save();toast('Oura sincronizado')}
-  catch(e){toast(e&&e.code==='auth'?'Acesso ao Oura expirou: conecte de novo':e&&e.code==='403'?'O Oura recusou: confira a assinatura e as permissões':e&&e.code==='rate'?'Limite da API do Oura; tente em alguns minutos':(e instanceof TypeError?'Sem conexão com o Oura (internet ou bloqueio do navegador)':'Falha ao sincronizar o Oura'))}
+  catch(e){toast(e&&e.code==='auth'?'Acesso ao Oura expirou: conecte de novo':e&&e.code==='403'?'O Oura recusou: confira a assinatura e as permissões':e&&e.code==='rate'?'Limite da API do Oura; tente em alguns minutos':(e instanceof TypeError?(S.oura?.proxy?'Sem conexão com o intermediário: confira o endereço do Worker':'Sem conexão com o Oura (internet ou bloqueio do navegador)'):'Falha ao sincronizar o Oura'))}
   ouraBusy=false;render()}
 // estatísticas de base (mediana dos últimos 14 dias, sem o dia atual)
 const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
@@ -687,7 +687,8 @@ function vRecup(){const D=OD(),ks=[...Array(30)].map((_,i)=>addDays(dk(),-29+i))
   ${bal.length>=3?`<div class="card"><h2>Comido × gasto (últimos ${bal.length} dias com registro)</h2><div class="li"><span>Média consumida</span><span class="num">${r0(avgC)} kcal</span></div><div class="li"><span>Média gasta (Oura)</span><span class="num">${r0(avgG)} kcal</span></div><div class="li"><b>Saldo médio</b><b class="num">${avgC-avgG>0?'+':''}${r0(avgC-avgG)} kcal/dia</b></div>${T?`<p class="sm">A fórmula estima seu gasto em ${r0(T.get)} kcal. Se o peso não andar como esperado em 3–4 semanas, confie mais na balança que nos dois.</p>`:''}<p class="sm">Só conta dias em que você registrou comida.</p></div>`:''}
   ${ser('Prontidão',x=>x.rd,'','var(--gr)')}${ser('HRV',x=>x.sl?.hrv,'ms','var(--vi)')}${ser('FC de repouso',x=>x.sl?.rhr,'bpm','var(--co)',true)}${ser('Nota do sono',x=>x.ss,'','var(--bl)')}${ser('Gasto total',x=>x.tcal,'kcal','var(--am)')}${ser('Passos',x=>x.steps,'','var(--gr)')}${ser('Estresse alto',x=>x.st?.hi,'min','var(--co)',true)}${ser('SpO₂ média',x=>x.spo2,'%','var(--bl)')}`}
 function ouraSettings(){const tk=otok(),cid=S.oura?.cid||'';
-  return `<div class="card"><h2>Oura Ring</h2><p class="sm" style="margin-top:0">Grátis, sem servidor. Funciona na versão publicada (GitHub Pages); dentro do Claude o navegador bloqueia a conexão.</p>
+  return `<div class="card"><h2>Oura Ring</h2><p class="sm" style="margin-top:0">Grátis. O Oura bloqueia acesso direto do navegador, então as leituras passam por um intermediário seu no Cloudflare (plano grátis), que não guarda nada.</p>
+   <label>Endereço do intermediário (Cloudflare Worker)</label><input id="o_px" value="${esc(S.oura?.proxy||'')}" placeholder="https://pulso-oura.seu-nome.workers.dev" autocomplete="off" inputmode="url">
    <label>Endereço de retorno (Redirect URI) pra cadastrar no Oura</label><div class="row" style="flex-wrap:nowrap"><input readonly value="${esc(REDIR())}" id="o_red"><button class="ghost sm2" data-act="ocopy">Copiar</button></div>
    <label>Client ID</label><input id="o_cid" value="${esc(cid)}" placeholder="cole o Client ID do app que você criou" autocomplete="off">
    <div class="row" style="margin-top:10px"><button class="co sm2" data-act="oconn">${tk?'Reconectar':'Conectar Oura'}</button>${tk?`<button class="ghost sm2" data-act="osync" ${ouraBusy?'disabled':''}>${ouraBusy?'Sincronizando…':'Sincronizar agora'}</button><button class="ghost sm2" data-act="ooff">Desconectar</button>`:''}</div>
@@ -744,10 +745,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
    close,loadprog:loadProg,
-   oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim()};save();ouraConnect()},osync:()=>ouraSync(45),
+   oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim(),proxy:$('#o_px').value.trim()};save();ouraConnect()},osync:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}ouraSync(45)},
    ooff:()=>{try{localStorage.removeItem('pulso_oura')}catch(e){}render();toast('Oura desconectado; os dados já baixados continuam')},
    ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
-   opaste:()=>{const v=$('#o_paste').value.trim(),[t,e]=v.split('|');if(!t||t.length<10)return toast('Código inválido');const exp=+e>Date.now()?+e:Date.now()+2592000000;try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp}))}catch(x){}render();toast('Oura conectado');ouraSync(45)},
+   opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const v=$('#o_paste').value.trim(),[t,e]=v.split('|');if(!t||t.length<10)return toast('Código inválido');const exp=+e>Date.now()?+e:Date.now()+2592000000;try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp}))}catch(x){}render();toast('Oura conectado');ouraSync(45)},
    ocopy:()=>{navigator.clipboard.writeText(REDIR()).then(()=>toast('Copiado'),()=>{$('#o_red').select();toast('Selecione e copie')})},
    tsub:()=>{S.tsub=b.dataset.v;render()},mus:()=>musSheet(b.dataset.g),
    cal:()=>{S.calOff=(S.calOff||0)+ +b.dataset.v;render()},
