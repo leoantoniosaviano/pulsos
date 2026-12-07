@@ -628,8 +628,10 @@ function ouraConnect(){const cid=(S.oura?.cid||'').trim();if(!cid)return toast('
 function ouraCatch(){const h=location.hash;if(!h||!/access_token=|error=/.test(h))return false;const p=new URLSearchParams(h.slice(1));history.replaceState(null,'',location.pathname+location.search);
   if(p.get('error')){toast('Oura: autorização negada');return false}
   let st0='';try{st0=localStorage.getItem('pulso_oura_state')||'';localStorage.removeItem('pulso_oura_state')}catch(e){}
-  if(!st0||p.get('state')!==st0){toast('Oura: resposta inválida, tente conectar de novo');return false}
-  const exp=Date.now()+(+p.get('expires_in')||2592000)*1000;try{localStorage.setItem('pulso_oura',JSON.stringify({t:p.get('access_token'),exp}))}catch(e){}
+  const exp=Date.now()+(+p.get('expires_in')||2592000)*1000,tkn=p.get('access_token');
+  if(st0&&p.get('state')!==st0){toast('Oura: resposta inválida, tente conectar de novo');return false}
+  try{localStorage.setItem('pulso_oura',JSON.stringify({t:tkn,exp}))}catch(e){}
+  if(!st0){setTimeout(()=>open(`<h2>Oura autorizado</h2><p>O login abriu fora do app. Se você usa o Pulso pelo ícone da tela de início, copie o código abaixo, volte pro app e cole em <b>Perfil → Oura Ring → Colar código</b>.</p><textarea readonly id="o_code" style="min-height:90px">${esc(tkn+'|'+exp)}</textarea><div class="row" style="margin-top:10px"><button class="co" data-act="ocodecopy">Copiar código</button><button class="ghost" data-act="close">Fechar</button></div><p class="sm">Esse código dá acesso aos seus dados do Oura por 30 dias. Não compartilhe.</p>`),300);return true}
   toast('Oura conectado');return true}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
   do{const u=new URL(OURA_API+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
@@ -689,6 +691,7 @@ function ouraSettings(){const tk=otok(),cid=S.oura?.cid||'';
    <label>Endereço de retorno (Redirect URI) pra cadastrar no Oura</label><div class="row" style="flex-wrap:nowrap"><input readonly value="${esc(REDIR())}" id="o_red"><button class="ghost sm2" data-act="ocopy">Copiar</button></div>
    <label>Client ID</label><input id="o_cid" value="${esc(cid)}" placeholder="cole o Client ID do app que você criou" autocomplete="off">
    <div class="row" style="margin-top:10px"><button class="co sm2" data-act="oconn">${tk?'Reconectar':'Conectar Oura'}</button>${tk?`<button class="ghost sm2" data-act="osync" ${ouraBusy?'disabled':''}>${ouraBusy?'Sincronizando…':'Sincronizar agora'}</button><button class="ghost sm2" data-act="ooff">Desconectar</button>`:''}</div>
+   <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">Colar código (se o login abriu fora do app)</summary><div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="o_paste" placeholder="cole o código aqui" autocomplete="off"><button class="sm2" data-act="opaste">Usar</button></div></details>
    <p class="sm">Status: <b>${tk?`conectado até ${new Date(tk.exp).toLocaleDateString('pt-BR')}`:'desconectado'}</b>. No modo sem servidor o Oura libera acesso por 30 dias; depois é só tocar em Reconectar. Sincroniza sozinho ao abrir o app.</p></div>`}
 
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
@@ -743,6 +746,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    close,loadprog:loadProg,
    oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim()};save();ouraConnect()},osync:()=>ouraSync(45),
    ooff:()=>{try{localStorage.removeItem('pulso_oura')}catch(e){}render();toast('Oura desconectado; os dados já baixados continuam')},
+   ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
+   opaste:()=>{const v=$('#o_paste').value.trim(),[t,e]=v.split('|');if(!t||t.length<10)return toast('Código inválido');const exp=+e>Date.now()?+e:Date.now()+2592000000;try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp}))}catch(x){}render();toast('Oura conectado');ouraSync(45)},
    ocopy:()=>{navigator.clipboard.writeText(REDIR()).then(()=>toast('Copiado'),()=>{$('#o_red').select();toast('Selecione e copie')})},
    tsub:()=>{S.tsub=b.dataset.v;render()},mus:()=>musSheet(b.dataset.g),
    cal:()=>{S.calOff=(S.calOff||0)+ +b.dataset.v;render()},
