@@ -1,7 +1,6 @@
 # Pulso
 
 App pessoal de saúde, dieta e treino. Os dados ficam só no aparelho.
-Servido pelo Cloudflare Worker (pasta public/) em https://pulsos.leoantoniosaviano.workers.dev/
 Dados nutricionais: TACO 4ª edição (NEPA/Unicamp).
 
 ## Segurança
