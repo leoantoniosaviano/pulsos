@@ -180,7 +180,7 @@ function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setIt
 function idbKV(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
 async function restoreIDB(){try{for(const k of [K('pulso_oura'),K('pulso_lock')]){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
   try{const j=await idbKV('readonly',st=>st.get(K('state')));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem(K('pulso'),j)}catch(e){}return true}}catch(e){}return false}
-async function boot(){setupAI();if(LK())lockNow();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function boot(){setupAI();if(LK())lockNow();if(importHash())save();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
 const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
@@ -218,7 +218,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   if(!todaySess.length&&next)rec.push(`Próximo treino na sequência: ${esc(next.name)}.`);
   if(!rec.length)rec.push('Tudo dentro do planejado até agora.');
   const WG=waterGoal(k).g,slp=(S.sleep||{})[k],sdue=(S.sups||[]).flatMap(s=>supTimes(s).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length,tlx=tl(k);
-  return `<div class="row sp"><p class="mute" style="text-transform:capitalize;margin:0">${hoje}</p><div class="row" style="gap:6px"><button class="ghost sm2" data-tab="assist">Assistente</button><button class="ghost sm2" data-tab="relatorio">Relatórios</button><button class="ghost sm2" data-tab="perfil">Perfil</button></div></div>${dayBrief(k)}<h1>${rest>=0?r0(rest)+' kcal restantes':r0(-rest)+' kcal acima'}</h1>
+  return `<div class="row sp"><p class="mute" style="text-transform:capitalize;margin:0">${hoje}</p><div class="row" style="gap:6px"><button class="ghost sm2" data-tab="assist">Assistente</button><button class="ghost sm2" data-tab="relatorio">Relatórios</button><button class="ghost sm2" data-tab="perfil">Perfil</button></div></div>${moveCard()}${dayBrief(k)}<h1>${rest>=0?r0(rest)+' kcal restantes':r0(-rest)+' kcal acima'}</h1>
   <div class="card rings"><svg viewBox="0 0 150 150">${ring(64,t.k,T.kcal,'var(--co)')}${ring(49,d.water,WG,'var(--bl)')}${ring(34,t.p,T.P,'var(--vi)')}</svg>
    <div><div class="sm">Consumido</div><div class="big num">${r0(t.k)}</div><div class="sm num">meta ${r0(T.kcal)} kcal · gasto ${OD()[k]?.tcal?'Oura '+r0(OD()[k].tcal):'est. '+r0(T.get)}</div>
    <div class="sm" style="margin-top:8px"><span style="color:var(--co)">●</span> calorias <span style="color:var(--bl)">●</span> água <span style="color:var(--vi)">●</span> proteína</div></div></div>
@@ -647,7 +647,7 @@ async function getTok(){const t=otokRaw();if(!t)return null;if(t.exp>Date.now())
   if(!refreshing)refreshing=tokenCall(px,{grant_type:'refresh_token',refresh_token:t.r,client_id:(S.oura?.cid||'').trim()}).then(saveTok).finally(()=>{refreshing=null});
   try{return (await refreshing).t}catch(e){if(e.code==='auth'){try{localStorage.removeItem(K('pulso_oura'))}catch(x){}}throw e}}
 function ouraConnect(){const cid=(S.oura?.cid||'').trim();if(!cid)return toast('Cole o Client ID primeiro');const px=PXY();
-  if(px){const st=toB(rnd(24)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.'+b64u(cid);
+  if(px){const st=toB(rnd(24)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.'+b64u(cid)+(location.hostname.endsWith('github.io')?'.g':'');
     try{localStorage.setItem(K('pulso_oura_pending'),JSON.stringify({st,at:Date.now()}))}catch(e){}save();clearInterval(claimT);claimT=setInterval(()=>{if(!document.hidden)ouraClaim()},3000);
     location.href=`${OURA_AUTH}?response_type=code&client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(px+'/oauth/callback')}&state=${encodeURIComponent(st)}&scope=${encodeURIComponent('email personal daily heartrate workout tag session spo2')}`;return}
   const st=uid()+uid();try{localStorage.setItem(K('pulso_oura_state'),st)}catch(e){}
@@ -731,7 +731,8 @@ function vRecup(){const D=OD(),ks=[...Array(30)].map((_,i)=>addDays(dk(),-29+i))
   return `${recCard(dk())}${!Object.keys(D).length?'<div class="card"><p class="mute">Conecte o Oura no Perfil pra ver suas tendências aqui.</p></div>':''}
   ${bal.length>=3?`<div class="card"><h2>Comido × gasto (últimos ${bal.length} dias com registro)</h2><div class="li"><span>Média consumida</span><span class="num">${r0(avgC)} kcal</span></div><div class="li"><span>Média gasta (Oura)</span><span class="num">${r0(avgG)} kcal</span></div><div class="li"><b>Saldo médio</b><b class="num">${avgC-avgG>0?'+':''}${r0(avgC-avgG)} kcal/dia</b></div>${T?`<p class="sm">A fórmula estima seu gasto em ${r0(T.get)} kcal. Se o peso não andar como esperado em 3–4 semanas, confie mais na balança que nos dois.</p>`:''}<p class="sm">Só conta dias em que você registrou comida.</p></div>`:''}
   ${ser('Prontidão',x=>x.rd,'','var(--gr)')}${ser('HRV',x=>x.sl?.hrv,'ms','var(--vi)')}${ser('FC de repouso',x=>x.sl?.rhr,'bpm','var(--co)',true)}${ser('Nota do sono',x=>x.ss,'','var(--bl)')}${ser('Gasto total',x=>x.tcal,'kcal','var(--am)')}${ser('Passos',x=>x.steps,'','var(--gr)')}${ser('Estresse alto',x=>x.st?.hi,'min','var(--co)',true)}${ser('SpO₂ média',x=>x.spo2,'%','var(--bl)')}`}
-const LINKS=[['Pulso (este app)','https://leoantoniosaviano.github.io/pulsos/'],['Intermediário (Cloudflare Worker)','https://pulsos.leoantoniosaviano.workers.dev'],['Aplicação no Oura (Client ID e Secret)','https://cloud.ouraring.com/oauth/applications'],['Painel do Cloudflare','https://dash.cloudflare.com/'],['Código no GitHub','https://github.com/leoantoniosaviano/pulsos'],['Ativar o GitHub Pages','https://github.com/leoantoniosaviano/pulsos/settings/pages']];
+const NEW_HOME='https://pulsos.leoantoniosaviano.workers.dev/';
+const LINKS=[['Pulso (este app)',NEW_HOME],['Intermediário (Cloudflare Worker)','https://pulsos.leoantoniosaviano.workers.dev'],['Aplicação no Oura (Client ID e Secret)','https://cloud.ouraring.com/oauth/applications'],['Painel do Cloudflare','https://dash.cloudflare.com/'],['Código no GitHub (privado)','https://github.com/leoantoniosaviano/pulsos']];
 function linksCard(){return `<div class="card"><h2>Links e configurações</h2>${LINKS.map(([l,u])=>`<div class="li"><div><div>${l}</div><div class="sm" style="overflow-wrap:anywhere">${u}</div></div><a class="btn ghost sm2" style="display:inline-flex;align-items:center;text-decoration:none;background:transparent;color:var(--ink);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;border-radius:11px" href="${u}" target="_blank" rel="noopener noreferrer">Abrir</a></div>`).join('')}
   <div class="li"><div><div>Redirect URI cadastrado no Oura</div><div class="sm">https://pulsos.leoantoniosaviano.workers.dev/oauth/callback</div></div></div>
   <div class="li"><div><div>Client ID do Oura</div><div class="sm" style="overflow-wrap:anywhere">${esc(S.oura?.cid||'ainda não salvo: cole no card do Oura')}</div></div></div>
@@ -778,6 +779,13 @@ const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)
 const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:8px;flex:none;transform:translateY(-1px)"></span>`;
 const G='var(--gr)',A='var(--am)',R='var(--co)',N='var(--mute)';
 // ---- resumo direto do dia
+function moveCard(){if(!location.hostname.endsWith('github.io'))return '';
+  return `<div class="card" style="border-color:var(--co)"><h2>O Pulso mudou de endereço</h2><p style="margin:0 0 10px">Agora ele fica no seu Cloudflare, com o código privado. Toque abaixo pra levar seus dados e o Oura. Depois, adicione o novo endereço à tela de início e apague este ícone.</p><button class="co" style="width:100%" data-act="moveapp">Levar meus dados pro novo endereço</button>${(S.photos||[]).length?'<p class="sm">As fotos não vão por aqui: use Perfil → Backup com fotos e restaure no novo.</p>':''}</div>`}
+function moveApp(){save();const o=JSON.parse(JSON.stringify(S));if(o.cfg)delete o.cfg.key;const pay={v:1,S:o,oura:otokRaw()};
+  const u=NEW_HOME+'#importar='+b64u(JSON.stringify(pay));(window.__go||(x=>{location.href=x}))(u)}
+function importHash(){const h=location.hash;if(!h.startsWith('#importar='))return false;history.replaceState(null,'',location.pathname);
+  try{const p=JSON.parse(ub64u(h.slice(10)));if(!p||!p.S||!p.S.prof)throw 0;if((S.ts||0)>(p.S.ts||0)&&Object.keys(S.days||{}).length){toast('Este endereço já tem dados mais novos; nada foi sobrescrito');return false}
+    S=Object.assign(def(),p.S);save();if(p.oura&&p.oura.t){try{localStorage.setItem(K('pulso_oura'),JSON.stringify(p.oura))}catch(e){}}setupAI();toast('Dados trazidos! Agora adicione à tela de início');return true}catch(e){toast('Não consegui importar; use o backup');return false}}
 function dayBrief(k){const T=targets(),t=totals(k),d=day(k),o=OD()[k]||{},L=[];
   const sl=sleepOf(k);if(sl){const m=sleepDur(sl),g=(S.sleepGoal||8)*60;L.push([m>=g-30?G:m>=g-90?A:R,`Sono ${fmtDur(m)}${o.ss!=null?` · nota ${o.ss}`:''}`])}
   const rc=recovery(k);if(rc.lvl)L.push([rc.col==='var(--gr)'?G:rc.col==='var(--am)'?A:R,`${rc.lvl}${o.rd!=null?` · prontidão ${o.rd}`:''}`]);
@@ -1022,7 +1030,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,
+   close,loadprog:loadProg,moveapp:moveApp,
    barcode:()=>barcodeSheet(b.dataset.m||autoMeal()),bcgo:()=>barcodeFind($('#bc_n').value,b.dataset.m),
    profnew:()=>open(`<h2>Novo perfil</h2><label>Nome</label><input id="pf_n" placeholder="Ex.: Mãe" maxlength="30"><p class="sm">O app abre no perfil novo, vazio. Peça pra pessoa ativar o próprio bloqueio em Perfil → Segurança.</p><div class="row"><button class="co" data-act="profnew2">Criar e entrar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    profnew2:()=>{const n=$('#pf_n').value.trim();if(!n)return toast('Dê um nome');const id='p'+uid();setProfList([...profList(),{id,n:n.slice(0,30)}]);switchProfile(id)},

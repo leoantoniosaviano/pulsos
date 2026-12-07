@@ -1,6 +1,11 @@
-# Cloudflare Worker: intermediário do Oura para o Pulso (plano grátis)
+# Cloudflare Worker do Pulso (plano grátis): serve o app (public/) e o intermediário do Oura
 name = "pulsos"
 main = "cloudflare/worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 keep_vars = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
