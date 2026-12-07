@@ -1,0 +1,5 @@
+# Cloudflare Worker: intermediário do Oura para o Pulso (plano grátis)
+name = "pulso-oura"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
