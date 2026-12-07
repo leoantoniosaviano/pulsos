@@ -626,7 +626,8 @@ const otokRaw=()=>{try{return JSON.parse(localStorage.getItem('pulso_oura')||'nu
 const otok=()=>{const t=otokRaw();return t&&(t.r||t.exp>Date.now())?t:null};
 const OD=()=>(S.oura&&S.oura.d)||{};
 let ouraBusy=false,refreshing=null;
-const PXY=()=>((S.oura?.proxy||'').trim()||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,'');
+const PROXY_DEF='https://pulsos.leoantoniosaviano.workers.dev';
+const PXY=()=>((S.oura?.proxy||'').trim()||PROXY_DEF||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,'');
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64u=s=>{try{return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return ''}};
 const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem('pulso_oura',JSON.stringify(o))}catch(e){}return o};
@@ -656,7 +657,7 @@ async function ouraCatch(){const q=new URLSearchParams(location.search),h=new UR
   toast('Oura conectado');return true}
 async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem('pulso_oura')}catch(e){}if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
-  do{const px=((S.oura?.proxy||'').trim()||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,''),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
+  do{const px=PXY(),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
     const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
     const j=await r.json();out.push(...(j.data||[]));next=j.next_token}while(next&&++guard<10);return out}
 const hm=iso=>{const m=String(iso||'').match(/T(\d{2}:\d{2})/);return m?m[1]:''};
@@ -708,12 +709,17 @@ function vRecup(){const D=OD(),ks=[...Array(30)].map((_,i)=>addDays(dk(),-29+i))
   return `${recCard(dk())}${!Object.keys(D).length?'<div class="card"><p class="mute">Conecte o Oura no Perfil pra ver suas tendências aqui.</p></div>':''}
   ${bal.length>=3?`<div class="card"><h2>Comido × gasto (últimos ${bal.length} dias com registro)</h2><div class="li"><span>Média consumida</span><span class="num">${r0(avgC)} kcal</span></div><div class="li"><span>Média gasta (Oura)</span><span class="num">${r0(avgG)} kcal</span></div><div class="li"><b>Saldo médio</b><b class="num">${avgC-avgG>0?'+':''}${r0(avgC-avgG)} kcal/dia</b></div>${T?`<p class="sm">A fórmula estima seu gasto em ${r0(T.get)} kcal. Se o peso não andar como esperado em 3–4 semanas, confie mais na balança que nos dois.</p>`:''}<p class="sm">Só conta dias em que você registrou comida.</p></div>`:''}
   ${ser('Prontidão',x=>x.rd,'','var(--gr)')}${ser('HRV',x=>x.sl?.hrv,'ms','var(--vi)')}${ser('FC de repouso',x=>x.sl?.rhr,'bpm','var(--co)',true)}${ser('Nota do sono',x=>x.ss,'','var(--bl)')}${ser('Gasto total',x=>x.tcal,'kcal','var(--am)')}${ser('Passos',x=>x.steps,'','var(--gr)')}${ser('Estresse alto',x=>x.st?.hi,'min','var(--co)',true)}${ser('SpO₂ média',x=>x.spo2,'%','var(--bl)')}`}
+const LINKS=[['Pulso (este app)','https://leoantoniosaviano.github.io/pulsos/'],['Intermediário (Cloudflare Worker)','https://pulsos.leoantoniosaviano.workers.dev'],['Aplicação no Oura (Client ID e Secret)','https://cloud.ouraring.com/oauth/applications'],['Painel do Cloudflare','https://dash.cloudflare.com/'],['Código no GitHub','https://github.com/leoantoniosaviano/pulsos'],['Ativar o GitHub Pages','https://github.com/leoantoniosaviano/pulsos/settings/pages']];
+function linksCard(){return `<div class="card"><h2>Links e configurações</h2>${LINKS.map(([l,u])=>`<div class="li"><div><div>${l}</div><div class="sm" style="overflow-wrap:anywhere">${u}</div></div><a class="btn ghost sm2" style="display:inline-flex;align-items:center;text-decoration:none;background:transparent;color:var(--ink);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;border-radius:11px" href="${u}" target="_blank" rel="noopener noreferrer">Abrir</a></div>`).join('')}
+  <div class="li"><div><div>Redirect URI cadastrado no Oura</div><div class="sm">https://leoantoniosaviano.github.io/pulsos/</div></div></div>
+  <div class="li"><div><div>Client ID do Oura</div><div class="sm" style="overflow-wrap:anywhere">${esc(S.oura?.cid||'ainda não salvo: cole no card do Oura')}</div></div></div>
+  <div class="li"><div><div>Client Secret do Oura</div><div class="sm">Fica só no Cloudflare (Worker → Settings → Variables and Secrets → OURA_CLIENT_SECRET). Por segurança o app não guarda.</div></div></div></div>`}
 function ouraSettings(){const tk=otok(),cid=S.oura?.cid||'';
   return `<div class="card"><h2>Oura Ring</h2><p class="sm" style="margin-top:0">Grátis. O Oura bloqueia acesso direto do navegador, então as leituras passam por um intermediário seu no Cloudflare (plano grátis), que não guarda nada.</p>
-   <label>Endereço do intermediário (Cloudflare Worker)</label><input id="o_px" value="${esc(S.oura?.proxy||'')}" placeholder="https://pulso-oura.seu-nome.workers.dev" autocomplete="off" inputmode="url">
+   <label>Endereço do intermediário (Cloudflare Worker)</label><input id="o_px" value="${esc(S.oura?.proxy||PROXY_DEF)}" placeholder="https://pulso-oura.seu-nome.workers.dev" autocomplete="off" inputmode="url">
    <label>Endereço de retorno (Redirect URI) pra cadastrar no Oura</label><div class="row" style="flex-wrap:nowrap"><input readonly value="${esc(REDIR())}" id="o_red"><button class="ghost sm2" data-act="ocopy">Copiar</button></div>
-   <label>Client ID</label><input id="o_cid" value="${esc(cid)}" placeholder="cole o Client ID do app que você criou" autocomplete="off">
-   <div class="row" style="margin-top:10px"><button class="co sm2" data-act="oconn">${tk?'Reconectar':'Conectar Oura'}</button>${tk?`<button class="ghost sm2" data-act="osync" ${ouraBusy?'disabled':''}>${ouraBusy?'Sincronizando…':'Sincronizar agora'}</button><button class="ghost sm2" data-act="ooff">Desconectar</button>`:''}</div>
+   <label>Client ID</label><input id="o_cid" data-f="ocid" value="${esc(cid)}" placeholder="cole o Client ID do app que você criou" autocomplete="off">
+   <div class="row" style="margin-top:10px"><button class="ghost sm2" data-act="otest">Testar conexão</button><button class="co sm2" data-act="oconn">${tk?'Reconectar':'Conectar Oura'}</button>${tk?`<button class="ghost sm2" data-act="osync" ${ouraBusy?'disabled':''}>${ouraBusy?'Sincronizando…':'Sincronizar agora'}</button><button class="ghost sm2" data-act="ooff">Desconectar</button>`:''}</div>
    <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">Colar código (se o login abriu fora do app)</summary><div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="o_paste" placeholder="cole o código aqui" autocomplete="off"><button class="sm2" data-act="opaste">Usar</button></div></details>
    <p class="sm">Status: <b>${tk?(tk.r?'conectado, renova sozinho':`conectado até ${new Date(tk.exp).toLocaleDateString('pt-BR')}`):'desconectado'}</b>. ${tk&&!tk.r?'Pra não expirar, configure o intermediário com o Client Secret e toque em Reconectar. ':''}Sincroniza sozinho ao abrir o app.</p></div>`}
 
@@ -769,7 +775,7 @@ function vPerfil(){const p=S.prof,T=targets();const o=(v,l,cur)=>`<option value=
    <label>Preferências alimentares</label><textarea data-p="pref" style="min-height:70px" placeholder="Ex.: gosto de ovos no café, almoço com arroz e feijão, nada de peixe">${esc(p.pref||'')}</textarea><p class="sm">A IA respeita esses campos nas sugestões, substituições e no plano.</p></div>
   ${T?`<div class="card"><h2>Suas metas calculadas</h2>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
    <p class="sm">TMB pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>`:''}
-  ${lockSettings()}${ouraSettings()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA, usando a TACO no aparelho. Com uma chave da API da Anthropic, o app passa a estimar por foto, entender descrições livres e montar planos mais variados. Se a IA falhar, ele volta pro modo local sozinho.</p>
+  ${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA, usando a TACO no aparelho. Com uma chave da API da Anthropic, o app passa a estimar por foto, entender descrições livres e montar planos mais variados. Se a IA falhar, ele volta pro modo local sozinho.</p>
    <label>Chave da API (console.anthropic.com)</label><input type="password" id="ai_k" value="${esc(S.cfg?.key||'')}" placeholder="sk-ant-…" autocomplete="off">
    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap"><input type="checkbox" style="width:20px;min-height:20px" id="ai_on" ${S.cfg?.on===false?'':'checked'}> Usar IA quando houver chave</label>
    <div class="row" style="margin-top:8px"><button class="co sm2" data-act="aisave">Salvar</button><button class="ghost sm2" data-act="aitest">Testar</button>${S.cfg?.key?'<button class="ghost sm2" data-act="aidel">Remover chave</button>':''}</div>
@@ -804,6 +810,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    ooff:async()=>{await ouraRevoke();render();toast('Oura desconectado; os dados já baixados continuam')},
    ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
    opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
+   otest:async()=>{const px=($('#o_px')?.value||'').trim().replace(/\/+$/,'')||PXY();S.oura={...(S.oura||{}),proxy:px,cid:($('#o_cid')?.value||'').trim()};save();const out=[];
+     try{const r=await fetch(px+'/v2/usercollection/daily_sleep');out.push(r.status===401?'✓ Intermediário respondendo':'⚠ Intermediário respondeu '+r.status+' (esperado 401)')}catch(e){out.push('✗ Não alcancei o intermediário em '+px+'. Confira o endereço, a internet, ou se o Worker está publicado.')}
+     const t=otokRaw();out.push(t?(t.r?'✓ Login do Oura salvo (renovável)':t.exp>Date.now()?'✓ Login do Oura salvo (expira '+new Date(t.exp).toLocaleDateString('pt-BR')+')':'✗ Login do Oura expirado: toque em Reconectar'):'✗ Sem login do Oura: toque em Conectar');
+     if(t){try{const tk=await getTok();const r=await fetch(px+'/v2/usercollection/personal_info'.replace('personal_info','daily_readiness')+'?start_date='+addDays(dk(),-2)+'&end_date='+addDays(dk(),1),{headers:{Authorization:'Bearer '+tk}});out.push(r.ok?'✓ Oura liberou os dados':r.status===401?'✗ O Oura recusou o login: toque em Reconectar':r.status===403?'✗ O Oura negou acesso (assinatura ou permissões)':'⚠ Oura respondeu '+r.status)}catch(e){out.push(e&&e.code==='secret'?'✗ Falta o OURA_CLIENT_SECRET no Cloudflare':'✗ Falha ao renovar o login: toque em Reconectar')}}
+     open(`<h2>Teste do Oura</h2>${out.map(x=>`<p style="margin:8px 0">${esc(x)}</p>`).join('')}<button class="ghost" data-act="close">Fechar</button>`)},
    ocopy:()=>{navigator.clipboard.writeText(REDIR()).then(()=>toast('Copiado'),()=>{$('#o_red').select();toast('Selecione e copie')})},
    tsub:()=>{S.tsub=b.dataset.v;render()},mus:()=>musSheet(b.dataset.g),
    cal:()=>{S.calOff=(S.calOff||0)+ +b.dataset.v;render()},
@@ -900,6 +911,8 @@ function lastSets(n){for(let i=S.sessions.length-1;i>=0;i--){const e=S.sessions[
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='imp'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o||typeof o!=='object'||!o.prof)throw 0;const key=S.cfg?.key;S=Object.assign(def(),o);if(key)S.cfg={...(S.cfg||{}),key};save();setupAI();render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}};fr.readAsText(t.files[0]);return}
   if(t.dataset.hab){const d=day(dk());(d.hab||(d.hab={}))[t.dataset.hab]=t.checked;save()}
+  else if(t.dataset.f==='ocid'){S.oura={...(S.oura||{}),cid:t.value.trim()};save();toast('Client ID salvo')}
+  else if(t.id==='o_px'){S.oura={...(S.oura||{}),proxy:t.value.trim()};save();toast('Endereço salvo')}
   else if(t.dataset.f==='sgoal'){S.sleepGoal=+t.value;save();render()}
   else if(t.dataset.f==='wakeT'){S.wakeT=t.value;save();render()}
   else if(t.dataset.f==='hot'){day(dk()).hot=t.checked;save();render()}
