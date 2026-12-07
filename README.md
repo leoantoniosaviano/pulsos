@@ -12,3 +12,4 @@ Dados nutricionais: TACO 4ª edição (NEPA/Unicamp).
 ## Créditos
 - Leitura de código de barras: ZXing (zxing-js/library, licença MIT), arquivo zxing.min.js.
 - Dados de produtos: Open Food Facts (licença ODbL).
+- Leitura de tabela nutricional no aparelho: Tesseract.js (Apache-2.0) e dados de idioma português (pasta ocr/).
