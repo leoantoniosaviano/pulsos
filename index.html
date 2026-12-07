@@ -42,6 +42,7 @@ textarea{min-height:120px}label{display:block;font-size:14px;color:var(--mute);m
 .bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:9px}
 .li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .li:first-child{border-top:0}.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media print{nav,.timer,.toast,button,.sheet{display:none!important}body{background:#fff!important;color:#000!important}main{padding:0!important;max-width:none}.card{break-inside:avoid;border-color:#ccc!important;background:#fff!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -193,7 +194,7 @@ function trend(){const a=S.weights,out=[];let e=null;for(const x of a){e=e==null
 const ICONS={rotina:'M20 14A8 8 0 0110 4a8 8 0 1010 10z',refeicao:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v8M8 12h8',inicio:'M4 12l8-7 8 7v8h-5v-5h-6v5H4z',dieta:'M7 3v8a3 3 0 006 0V3M10 3v18M17 3c-2 2-2 6 0 8v10',treino:'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12',corpo:'M12 4a2 2 0 110 4 2 2 0 010-4zM7 10h10l-2 4v6h-2v-4h-2v4H9v-6z',perfil:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6'};
 const TABS=[['inicio','Início'],['refeicao','Refeição'],['dieta','Dieta'],['treino','Treino'],['rotina','Rotina'],['corpo','Corpo']];
 function render(){$('#nav').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[k]}"/></svg>${l}</button>`).join('');
-  $('#app').innerHTML=({rotina:vRotina,inicio:vInicio,refeicao:vRef,dieta:vDieta,treino:vTreino,corpo:vCorpo,perfil:vPerfil}[tab])();
+  $('#app').innerHTML=({relatorio:vRel,assist:vAssist,rotina:vRotina,inicio:vInicio,refeicao:vRef,dieta:vDieta,treino:vTreino,corpo:vCorpo,perfil:vPerfil}[tab])();
   if(tab==='corpo'){drawW();fillPhotos()}}
 function ring(r,val,goal,col){const C=2*Math.PI*r,p=goal?Math.min(val/goal,1):0;return `<circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--line)" stroke-width="11"/><circle class="ring" cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 75 75)"/>`}
 function mbar(l,v,g,col,u='g'){const p=g?Math.min(100,v/g*100):0;return `<div style="margin:8px 0"><div class="row sp sm"><span>${l}</span><span class="num">${r0(v)}${g?' / '+r0(g):''} ${u}</span></div><div class="bar"><i style="width:${p}%;background:${col}"></i></div></div>`}
@@ -208,7 +209,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   if(!todaySess.length&&next)rec.push(`Próximo treino na sequência: ${esc(next.name)}.`);
   if(!rec.length)rec.push('Tudo dentro do planejado até agora.');
   const WG=waterGoal(k).g,slp=(S.sleep||{})[k],sdue=(S.sups||[]).flatMap(s=>supTimes(s).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length,tlx=tl(k);
-  return `<div class="row sp"><p class="mute" style="text-transform:capitalize;margin:0">${hoje}</p><button class="ghost sm2" data-tab="perfil">Perfil</button></div><h1>${rest>=0?r0(rest)+' kcal restantes':r0(-rest)+' kcal acima'}</h1>
+  return `<div class="row sp"><p class="mute" style="text-transform:capitalize;margin:0">${hoje}</p><div class="row" style="gap:6px"><button class="ghost sm2" data-tab="assist">Assistente</button><button class="ghost sm2" data-tab="relatorio">Relatórios</button><button class="ghost sm2" data-tab="perfil">Perfil</button></div></div>${dayBrief(k)}<h1>${rest>=0?r0(rest)+' kcal restantes':r0(-rest)+' kcal acima'}</h1>
   <div class="card rings"><svg viewBox="0 0 150 150">${ring(64,t.k,T.kcal,'var(--co)')}${ring(49,d.water,WG,'var(--bl)')}${ring(34,t.p,T.P,'var(--vi)')}</svg>
    <div><div class="sm">Consumido</div><div class="big num">${r0(t.k)}</div><div class="sm num">meta ${r0(T.kcal)} kcal · gasto ${OD()[k]?.tcal?'Oura '+r0(OD()[k].tcal):'est. '+r0(T.get)}</div>
    <div class="sm" style="margin-top:8px"><span style="color:var(--co)">●</span> calorias <span style="color:var(--bl)">●</span> água <span style="color:var(--vi)">●</span> proteína</div></div></div>
@@ -509,7 +510,7 @@ async function fillPhotos(){for(const el of document.querySelectorAll('[data-ph]
 // ================= ETAPA 4: diário de treino, sono, água, suplementos, hábitos
 const hm2m=s=>{const [h,m]=String(s||'').split(':').map(Number);return isFinite(h)&&isFinite(m)?h*60+m:null};
 const m2hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-const fmtDur=m=>Math.floor(m/60)+'h'+String(Math.round(m%60)).padStart(2,'0');
+const fmtDur=m=>{m=Math.round(m||0);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')};
 const nowHM=()=>m2hm(new Date().getHours()*60+new Date().getMinutes());
 const sel=(id,arr,cur)=>`<select id="${id}">${arr.map(([v,l])=>`<option value="${v}" ${String(cur)===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
 
@@ -749,6 +750,149 @@ function lockSettings(){const L=LK();
    <p class="sm">O backup não leva o acesso ao Oura, a chave da IA nem o PIN. A página só consegue se conectar ao Oura, ao seu intermediário e à API da IA; qualquer outro destino é bloqueado.</p></div>`}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else{const L=LK();if(L&&!locked&&hiddenAt&&Date.now()-hiddenAt>(L.after||2)*60000)lockNow()}});
 
+const c1=v=>String(r1(v)).replace('.',',');
+// ================= RESUMO DO DIA, RELATÓRIOS E ASSISTENTE
+const pct=(a,b)=>b?a/b:0;
+const avg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:8px;flex:none;transform:translateY(-1px)"></span>`;
+const G='var(--gr)',A='var(--am)',R='var(--co)',N='var(--mute)';
+// ---- resumo direto do dia
+function dayBrief(k){const T=targets(),t=totals(k),d=day(k),o=OD()[k]||{},L=[];
+  const sl=sleepOf(k);if(sl){const m=sleepDur(sl),g=(S.sleepGoal||8)*60;L.push([m>=g-30?G:m>=g-90?A:R,`Sono ${fmtDur(m)}${o.ss!=null?` · nota ${o.ss}`:''}`])}
+  const rc=recovery(k);if(rc.lvl)L.push([rc.col==='var(--gr)'?G:rc.col==='var(--am)'?A:R,`${rc.lvl}${o.rd!=null?` · prontidão ${o.rd}`:''}`]);
+  if(T){const h=new Date().getHours(),exp=k===dk()?Math.min(1,Math.max(.15,(h-7)/14)):1;
+    const fp=T.P-t.p;L.push([t.p>=T.P*exp*.85?G:t.p>=T.P*exp*.6?A:R,fp>0?`Proteína ${r0(t.p)}/${r0(T.P)} g · faltam ${r0(fp)} g`:`Proteína batida (${r0(t.p)} g)`]);
+    const kr=T.kcal-t.k;L.push([kr<-150?R:t.k>=T.kcal*exp*.7?G:A,kr>=0?`Calorias ${r0(t.k)}/${r0(T.kcal)} · faltam ${r0(kr)}`:`Calorias ${r0(-kr)} acima da meta`]);
+    const wg=waterGoal(k).g;L.push([d.water>=wg*exp*.85?G:d.water>=wg*exp*.5?A:R,`Água ${(d.water/1000).toFixed(1).replace('.',',')}/${(wg/1000).toFixed(1).replace('.',',')} L`])}
+  if(o.tcal)L.push([N,`Gasto até agora ${r0(o.tcal)} kcal · saldo ${t.k-o.tcal>0?'+':''}${r0(t.k-o.tcal)}`]);
+  const steps=o.steps??(+d.steps||null);if(steps!=null)L.push([steps>=8000?G:steps>=5000?A:R,`Passos ${steps.toLocaleString('pt-BR')}`]);
+  const x=tl(k),nf=nextFicha();L.push([x?.went==='sim'?G:N,x?.went==='sim'?`Treinou: ${x.what||'registrado'}`:x?.went==='descanso'?'Dia de descanso':nf?`Treino previsto: ${nf.name}`:'Sem treino registrado']);
+  const due=(S.sups||[]).flatMap(s=>supTimes(s).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length;if(due)L.push([A,`${due} dose${due>1?'s':''} de suplemento/medicamento pendente${due>1?'s':''}`]);
+  if(!L.length)return '';
+  return `<div class="card" style="border-color:color-mix(in srgb,var(--co) 35%,var(--line))"><div class="row sp"><h2 style="margin:0">Seu dia</h2><span class="sm">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>${L.map(([c,txt])=>`<div style="display:flex;align-items:center;padding:5px 0;font-size:15px">${dot(c)}<span>${esc(txt)}</span></div>`).join('')}</div>`}
+
+// ---- métricas de um período [a,b]
+function periodKeys(a,b){const ks=[];let k=a;while(k<=b){ks.push(k);k=addDays(k,1)}return ks}
+function metrics(a,b){const ks=periodKeys(a,b),T=targets(),M={a,b,n:ks.length};
+  const fed=ks.filter(k=>totals(k).k>200);M.fedDays=fed.length;
+  M.kcal=avg(fed.map(k=>totals(k).k));M.p=avg(fed.map(k=>totals(k).p));M.c=avg(fed.map(k=>totals(k).c));M.f=avg(fed.map(k=>totals(k).f));M.fb=avg(fed.map(k=>totals(k).fb));
+  M.pDays=T?fed.filter(k=>totals(k).p>=T.P*.9).length:null;M.kDays=T?fed.filter(k=>Math.abs(totals(k).k-T.kcal)<=T.kcal*.1).length:null;
+  M.na=avg(fed.map(k=>micTotals(k)).filter(x=>x.hv.na).map(x=>x.t.na));
+  const W=S.weights.filter(w=>w.d>=a&&w.d<=b),tr=trend();const tIn=tr.filter(x=>x.d>=a&&x.d<=b);M.w0=tIn[0]?.t;M.w1=tIn.at(-1)?.t;M.wN=W.length;
+  const ses=S.sessions.filter(s=>s.d>=a&&s.d<=b);M.sessions=ses.length;M.vol=ses.reduce((x,s)=>x+s.vol,0);M.min=avg(ses.map(s=>s.min));M.rpe=avg(ses.map(s=>+s.rpe||null));
+  const tls=ks.map(tl).filter(Boolean);M.went=tls.filter(x=>x.went==='sim').length;M.missed=tls.filter(x=>x.went==='nao').length;const pl=tls.filter(x=>x.plan);M.plan=pl.length?pl.filter(x=>x.plan==='sim').length/pl.length:null;
+  M.sportMin=tls.flatMap(x=>x.sports||[]).reduce((s,x)=>s+(+x.min||0),0);
+  const gs={};for(const s of ses)for(const e of s.ex){const g=groupsOf(e.n);for(const k in g)gs[k]=(gs[k]||0)+e.sets.length*g[k]}M.groups=gs;M.weeks=Math.max(1,ks.length/7);
+  // recordes e evolução de carga
+  const before=S.sessions.filter(s=>s.d<a),best={};for(const s of before)for(const e of s.ex)for(const x of e.sets){const v=e1rm(+x.kg,+x.reps);if(v>(best[e.n]||0))best[e.n]=v}
+  const prs=[],evo={};for(const s of ses)for(const e of s.ex){let top=0;for(const x of e.sets){const v=e1rm(+x.kg,+x.reps);if(v>top)top=v}if(!top)continue;(evo[e.n]||(evo[e.n]=[])).push(top);if(top>(best[e.n]||0)+.01){if(best[e.n])prs.push([e.n,top]);best[e.n]=top}}
+  const pm={};for(const [n,v] of prs)if(!pm[n]||v>pm[n])pm[n]=v;M.prs=Object.entries(pm);M.evo=Object.entries(evo).filter(([,v])=>v.length>=2).map(([n,v])=>[n,v[0],v.at(-1)]);
+  const sls=ks.map(k=>sleepOf(k)).filter(Boolean);M.sleep=avg(sls.map(sleepDur));M.sleepQ=avg(sls.map(s=>+s.q||null));M.sleepN=sls.length;
+  const goal=(S.sleepGoal||8)*60;M.sleepShort=sls.filter(s=>sleepDur(s)<goal-60).length;
+  const od=ks.map(k=>OD()[k]).filter(Boolean);M.hrv=avg(od.map(x=>x.sl?.hrv));M.rhr=avg(od.map(x=>x.sl?.rhr));M.rd=avg(od.map(x=>x.rd));M.ss=avg(od.map(x=>x.ss));M.tcal=avg(od.map(x=>x.tcal));M.steps=avg(od.map(x=>x.steps).concat(ks.filter(k=>!OD()[k]?.steps).map(k=>+day(k).steps||null)));M.stress=avg(od.map(x=>x.st?.hi));
+  M.water=avg(ks.map(k=>day(k).water||null));M.waterDays=ks.filter(k=>(day(k).water||0)>=waterGoal(k).g*.9).length;
+  const hb={};for(const [h,l] of allHab())hb[l]=ks.filter(k=>day(k).hab?.[h]).length;M.hab=hb;
+  M.mood={};for(const [mk,ml] of MOODS)M.mood[ml]=avg(ks.map(k=>day(k).mood?.[mk]||null));
+  const ms=S.measures.filter(m=>m.d>=a&&m.d<=b);M.meas=ms.length>=2?MF.filter(([k])=>ms[0][k]&&ms.at(-1)[k]).map(([k,l,u])=>[l,ms.at(-1)[k]-ms[0][k],u]):[];
+  return M}
+// ---- pontos de melhoria e recomendações a partir das métricas
+function insights(M,P){const T=targets(),out=[],good=[];
+  if(T&&M.fedDays){if(M.p<T.P*.85)out.push(`Proteína média de ${r0(M.p)} g, abaixo da meta de ${r0(T.P)} g. Inclua uma fonte proteica no café e no lanche.`);else good.push(`Proteína em dia (média ${r0(M.p)} g).`);
+    if(M.kcal>T.kcal*1.1)out.push(`Calorias médias ${r0(M.kcal-T.kcal)} acima da meta.`);else if(M.kcal<T.kcal*.8&&S.prof.obj!=='emagrecer')out.push(`Calorias médias bem abaixo da meta (${r0(M.kcal)} de ${r0(T.kcal)}); pode atrapalhar treino e recuperação.`);
+    if(M.fedDays<M.n*.6)out.push(`Alimentação registrada em só ${M.fedDays} de ${M.n} dias; as médias ficam menos confiáveis.`)}
+  if(M.fb!=null&&T&&M.fb<T.fb*.7)out.push(`Fibras baixas (${r0(M.fb)} g/dia). Mais feijão, verduras, frutas e aveia.`);
+  if(M.na!=null&&M.na>2300)out.push(`Sódio médio de ${r0(M.na)} mg, acima do limite de 2.000 mg.`);
+  if(M.sleep!=null){const g=(S.sleepGoal||8)*60;if(M.sleep<g-45)out.push(`Sono médio de ${fmtDur(M.sleep)}, abaixo da meta de ${fmtDur(g)}. É o fator que mais pesa na recuperação.`);else good.push(`Sono médio de ${fmtDur(M.sleep)}.`)}
+  if(P&&M.hrv&&P.hrv){const d=(M.hrv-P.hrv)/P.hrv;if(d<-.08)out.push(`HRV caiu ${r0(-d*100)}% contra o período anterior; sinal de cansaço acumulado ou estresse.`);else if(d>.05)good.push(`HRV subiu ${r0(d*100)}%.`)}
+  if(P&&M.rhr&&P.rhr&&M.rhr-P.rhr>=3)out.push(`Frequência de repouso ${c1(M.rhr-P.rhr)} bpm acima do período anterior.`);
+  const wk=M.weeks;const low=Object.keys(GR).filter(g=>['peito','costas','ombros','biceps','triceps','quadriceps','posteriores'].includes(g)&&(M.groups[g]||0)/wk<8);
+  if(M.sessions&&low.length)out.push(`Pouco volume semanal em: ${low.map(g=>GR[g]).join(', ')}.`);
+  if(M.missed>=2)out.push(`${M.missed} faltas no treino no período.`);if(M.plan!=null&&M.plan<.7)out.push(`Plano seguido completo em só ${r0(M.plan*100)}% dos treinos.`);
+  if(M.prs.length)good.push(`${M.prs.length} recorde${M.prs.length>1?'s':''} de carga.`);
+  if(M.water!=null&&M.waterDays<M.n*.5)out.push(`Meta de água batida em ${M.waterDays} de ${M.n} dias.`);
+  if(M.steps!=null&&M.steps<6000)out.push(`Média de ${r0(M.steps)} passos; caminhadas curtas no expediente ajudam quem passa o dia sentado.`);
+  if(M.w0!=null&&M.w1!=null&&M.n>=14){const ch=M.w1-M.w0,o=S.prof.obj;if(o==='emagrecer'&&ch>-.2)out.push(`Peso de tendência estável (${ch>0?'+':''}${c1(ch)} kg) com objetivo de emagrecer: revise as calorias.`);if(o==='hipertrofia'&&ch<0)out.push(`Peso caindo (${c1(ch)} kg) com objetivo de hipertrofia: coma um pouco mais.`)}
+  return {out,good}}
+// ---- tela de relatórios
+function periodOf(kind,off=0){const t=dk();if(kind==='dia'){const k=addDays(t,-off);return [k,k]}if(kind==='semana'){const b=addDays(t,-7*off);return [addDays(b,-6),b]}
+  if(kind==='mes'){const d=new Date();const s=new Date(d.getFullYear(),d.getMonth()-off,1),e=off?new Date(d.getFullYear(),d.getMonth()-off+1,0):d;return [dk(s),dk(e)]}
+  const y=new Date().getFullYear()-off;return [`${y}-01-01`,off?`${y}-12-31`:t]}
+const cmp=(v,p,fmt,lowGood)=>{if(v==null)return '—';const s=fmt(v);if(p==null)return s;const d=v-p;if(Math.abs(d)<1e-9)return s;const up=d>0,good=lowGood?!up:up;return `${s} <span class="sm" style="color:${good?'var(--gr)':'var(--co)'}">${up?'▲':'▼'} ${fmt(Math.abs(d))}</span>`};
+function vRel(){const kind=S.relK||'semana',[a,b]=periodOf(kind),[pa,pb]=periodOf(kind,1),M=metrics(a,b),P=metrics(pa,pb),T=targets(),I=insights(M,P);
+  const row=(l,v)=>`<div class="li"><span>${l}</span><span class="num" style="text-align:right">${v}</span></div>`,f0=v=>r0(v).toLocaleString('pt-BR'),f1=v=>r1(v).toString().replace('.',','),fd=v=>fmtDur(v);
+  const sec=(t,rows)=>rows.filter(Boolean).length?`<div class="card"><h2>${t}</h2>${rows.filter(Boolean).join('')}</div>`:'';
+  return `<div class="row sp"><button class="x" data-tab="inicio">‹ Início</button><div class="row" style="gap:6px"><button class="ghost sm2" data-act="relcsv">CSV</button><button class="ghost sm2" data-act="relpdf">PDF</button></div></div>
+  <h1>Relatório</h1><div class="row" style="gap:6px;margin-bottom:6px">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(([v,l])=>`<button class="${kind===v?'co':'ghost'} sm2" data-act="relk" data-v="${v}">${l}</button>`).join('')}</div>
+  <p class="sm">${fmtD(a)}/${a.slice(0,4)} a ${fmtD(b)}/${b.slice(0,4)} · setas comparam com o período anterior (${fmtD(pa)} a ${fmtD(pb)})</p>
+  <div class="card"><h2>Resumo</h2>${I.good.map(x=>`<div style="display:flex;padding:4px 0">${dot(G)}<span>${esc(x)}</span></div>`).join('')}${I.out.map(x=>`<div style="display:flex;padding:4px 0">${dot(A)}<span>${esc(x)}</span></div>`).join('')||'<p class="mute">Nada fora do lugar com os dados registrados.</p>'}</div>
+  ${sec('Alimentação',[row('Dias com registro',`${M.fedDays} de ${M.n}`),M.kcal!=null&&row('Calorias médias',cmp(M.kcal,P.kcal,f0)+(T?` / ${f0(T.kcal)}`:'')),M.p!=null&&row('Proteína média',cmp(M.p,P.p,f0)+' g'),M.c!=null&&row('Carbo · gordura',`${f0(M.c)} · ${f0(M.f)} g`),M.fb!=null&&row('Fibras',cmp(M.fb,P.fb,f0)+' g'),M.pDays!=null&&M.fedDays&&row('Dias que bateu proteína',`${M.pDays} de ${M.fedDays}`),M.na!=null&&row('Sódio médio',cmp(M.na,P.na,f0,true)+' mg')])}
+  ${sec('Corpo',[M.w1!=null&&row('Peso (tendência)',`${f1(M.w1)} kg`+(M.w0!=null&&M.w0!==M.w1?` <span class="sm">(${M.w1-M.w0>0?'+':''}${f1(M.w1-M.w0)})</span>`:'')),...M.meas.map(([l,d,u])=>row(l,`${d>0?'+':''}${f1(d)} ${u}`))])}
+  ${sec('Treino',[row('Sessões',cmp(M.sessions,P.sessions,f0)),M.went+M.missed?row('Treinou · faltou',`${M.went} · ${M.missed}`):'',M.plan!=null&&row('Seguiu o plano',r0(M.plan*100)+'%'),M.vol?row('Volume total',cmp(M.vol/1000,P.vol/1000,f1)+' t'):'',M.min!=null&&row('Duração média',f0(M.min)+' min'),M.rpe!=null&&row('RPE médio',f1(M.rpe)),M.sportMin?row('Outros esportes',f0(M.sportMin)+' min'):'',
+    ...Object.entries(M.groups).sort((x,y)=>y[1]-x[1]).map(([g,v])=>row(GR[g],`${f1(v/M.weeks)} séries/sem`)),...M.prs.map(([n,v])=>row('Recorde: '+esc(n),`${f1(v)} kg (1RM est.)`)),...M.evo.slice(0,8).map(([n,x,y])=>row(esc(n),`${f1(x)} → ${f1(y)} kg <span class="sm" style="color:${y>=x?'var(--gr)':'var(--co)'}">${y>=x?'+':''}${r0((y/x-1)*100)}%</span>`))])}
+  ${sec('Sono e recuperação',[M.sleep!=null&&row('Sono médio',cmp(M.sleep,P.sleep,fd)),M.sleepQ!=null&&row('Qualidade',f1(M.sleepQ)+'/5'),M.sleepN&&row('Noites curtas (1 h abaixo da meta)',`${M.sleepShort} de ${M.sleepN}`),M.ss!=null&&row('Nota do sono (Oura)',cmp(M.ss,P.ss,f0)),M.rd!=null&&row('Prontidão',cmp(M.rd,P.rd,f0)),M.hrv!=null&&row('HRV',cmp(M.hrv,P.hrv,f0)+' ms'),M.rhr!=null&&row('FC de repouso',cmp(M.rhr,P.rhr,f1,true)+' bpm'),M.stress!=null&&row('Estresse alto',cmp(M.stress,P.stress,f0,true)+' min/dia')])}
+  ${sec('Atividade e hidratação',[M.steps!=null&&row('Passos',cmp(M.steps,P.steps,f0)),M.tcal!=null&&row('Gasto total (Oura)',cmp(M.tcal,P.tcal,f0)+' kcal'),M.tcal!=null&&M.kcal!=null&&row('Saldo médio',`${M.kcal-M.tcal>0?'+':''}${f0(M.kcal-M.tcal)} kcal/dia`),M.water!=null&&row('Água média',cmp(M.water/1000,P.water!=null?P.water/1000:null,f1)+' L'),row('Dias na meta de água',`${M.waterDays} de ${M.n}`)])}
+  ${sec('Hábitos e bem-estar',[...Object.entries(M.hab).filter(([,v])=>v).map(([l,v])=>row(esc(l),`${v} de ${M.n} dias`)),...Object.entries(M.mood).filter(([,v])=>v!=null).map(([l,v])=>row(l,f1(v)+'/5'))])}
+  <p class="sm">Médias só dos dias com registro. Correlações e estimativas não provam causa; fale com um profissional antes de mudanças grandes.</p>`}
+function relCSV(){const kind=S.relK||'semana',[a,b]=periodOf(kind),H=['data','kcal','proteina_g','carbo_g','gordura_g','fibras_g','agua_ml','passos','gasto_oura_kcal','sono_min','nota_sono','prontidao','hrv_ms','fc_repouso','treinou','treino','volume_kg','peso_kg'];
+  const rows=periodKeys(a,b).map(k=>{const t=totals(k),o=OD()[k]||{},s=sleepOf(k),x=tl(k),w=S.weights.find(z=>z.d===k);return [k,r0(t.k),r0(t.p),r0(t.c),r0(t.f),r0(t.fb),r0(day(k).water||0),o.steps??(day(k).steps||''),o.tcal??'',s?r0(sleepDur(s)):'',o.ss??'',o.rd??'',o.sl?.hrv!=null?r0(o.sl.hrv):'',o.sl?.rhr??'',x?.went||'',x?.what||'',r0(S.sessions.filter(z=>z.d===k).reduce((q,z)=>q+z.vol,0)),w?w.kg:'']});
+  const csv=[H,...rows].map(r=>r.map(v=>{v=String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n');
+  const bl=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(bl),el=document.createElement('a');el.href=u;el.download=`pulso-${kind}-${a}-a-${b}.csv`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('CSV gerado')}
+
+// ---- assistente
+const QS=[['prot','Estou consumindo proteína suficiente?'],['meal','Qual refeição posso fazer pra bater minhas metas?'],['equil','Meu treino está equilibrado?'],['carga','Estou evoluindo nas cargas?'],['menos','Quais músculos estou treinando menos?'],['desc','Estou descansando o suficiente?'],['recsem','Como foi minha recuperação nesta semana?'],['sonoperf','Existe relação entre meu sono e meu desempenho na academia?'],['dieta','Minha alimentação está compatível com meu objetivo?'],['peso','Minha evolução de peso está dentro do esperado?'],['sinais','Estou com sinais de recuperação insuficiente?'],['melhorar','O que posso melhorar na minha rotina?']];
+const KW=[['prot',/prote/],['meal',/refei|comer|como agora|o que como/],['equil',/equilibr|balancead/],['carga',/carga|evolu.*(peso|forca)|forca|progre/],['menos',/menos|pouco|esquec/],['desc',/descans|folga|repouso/],['recsem',/recupera.*semana|semana.*recupera/],['sonoperf',/sono.*(desempenho|treino|academia)|(desempenho|treino).*sono/],['dieta',/dieta|alimenta|objetivo/],['peso',/peso|balanca|emagre|engord/],['sinais',/sinais|overtrain|cansa|fadiga|insuficien/],['melhorar',/melhor|rotina|dica/]];
+function answer(id){const T=targets(),t=dk(),W=metrics(addDays(t,-6),t),W2=metrics(addDays(t,-13),addDays(t,-7)),L=[],conf=n=>`<p class="sm">Base: ${n}.</p>`;
+  const need=`<p class="mute">Preciso do Perfil preenchido pra calcular suas metas.</p>`;
+  if(id==='prot'){if(!T)return need;if(!W.fedDays)return '<p class="mute">Sem refeições registradas nos últimos 7 dias.</p>';const gk=W.p/T.w;
+    return `<p><b>${W.p>=T.P*.9?'Sim.':W.p>=T.P*.75?'Quase.':'Não.'}</b> Média de <b>${r0(W.p)} g/dia</b> (${c1(gk)} g/kg) contra a meta de ${r0(T.P)} g (${c1(T.P/T.w)} g/kg). Bateu em ${W.pDays} de ${W.fedDays} dias.</p>${W.p<T.P*.9?`<p>Faltam uns ${r0(T.P-W.p)} g por dia: algo como 150 g de frango ou 3 ovos + 170 g de iogurte.</p>`:''}<p class="sm">Pra ganho ou manutenção de massa, a faixa com mais evidência é 1,6–2,2 g/kg.</p>${conf(W.fedDays+' dias com refeições')}`}
+  if(id==='meal'){if(!T)return need;const tt=totals(t),rest={k:T.kcal-tt.k,p:T.P-tt.p,c:T.C-tt.c,f:T.F-tt.f},o=localSuggest(rest,autoMeal());
+    return `<p>Faltam hoje <b>${r0(Math.max(0,rest.k))} kcal</b> e <b>${r0(Math.max(0,rest.p))} g de proteína</b>.</p>${o.map(x=>`<div class="card" style="background:var(--bg)"><b>${esc(x.t)}</b>${x.items.map(i=>`<div class="sm">• ${r0(i.g)} g ${esc(i.n)}</div>`).join('')}</div>`).join('')}<button class="co sm2" data-act="sugg">Escolher e lançar</button>`}
+  if(id==='equil'||id==='menos'){const st=muscleStats(),rows=Object.keys(GR).map(g=>[g,st[g].sets]).sort((a,b)=>a[1]-b[1]);if(!S.sessions.length)return '<p class="mute">Ainda sem treinos registrados.</p>';
+    const push=['peito','ombros','triceps'].reduce((s,g)=>s+st[g].sets,0),pull=['costas','biceps'].reduce((s,g)=>s+st[g].sets,0),up=['peito','costas','ombros','biceps','triceps'].reduce((s,g)=>s+st[g].sets,0),lo=['quadriceps','posteriores','gluteos','panturrilha'].reduce((s,g)=>s+st[g].sets,0);
+    const low=rows.filter(([g,v])=>v<6&&g!=='antebraco'),hi=rows.filter(([,v])=>v>20);
+    if(id==='menos')return `<p>Menos treinados nos últimos 7 dias:</p>${rows.slice(0,5).map(([g,v])=>`<div class="li"><span>${GR[g]}</span><span class="num">${c1(v)} séries</span></div>`).join('')}<p class="sm">Faixa de referência pra hipertrofia: 10–20 séries por semana por grupo. Prioridades suas (peito e bíceps) podem ficar no topo dela.</p>`;
+    return `<p><b>${low.length<=2&&pull>=push*.7?'Razoavelmente equilibrado.':'Tem desequilíbrios.'}</b></p><div class="li"><span>Empurrar (peito, ombro, tríceps)</span><span class="num">${c1(push)}</span></div><div class="li"><span>Puxar (costas, bíceps)</span><span class="num">${c1(pull)}</span></div><div class="li"><span>Superiores · inferiores</span><span class="num">${c1(up)} · ${c1(lo)}</span></div>
+     ${pull<push*.7?'<p>Muito mais empurrar que puxar. Mais remada e puxada protegem o ombro e a postura.</p>':''}${lo<up*.3?'<p>Inferiores bem abaixo dos superiores. Pelo seu foco é esperado, mas mantenha ao menos uns 10–12 séries de pernas por semana.</p>':''}${low.length?`<p>Abaixo de 6 séries: ${low.map(([g])=>GR[g]).join(', ')}.</p>`:''}${hi.length?`<p>Acima de 20 séries: ${hi.map(([g])=>GR[g]).join(', ')}; confira se a recuperação acompanha.</p>`:''}<p class="sm">Séries efetivas dos últimos 7 dias.</p>`}
+  if(id==='carga'){const since=addDays(t,-56),ev={};for(const s of S.sessions.filter(s=>s.d>=since))for(const e of s.ex){let top=0;for(const x of e.sets)top=Math.max(top,e1rm(+x.kg,+x.reps));if(top)(ev[e.n]||(ev[e.n]=[])).push([s.d,top])}
+    const L2=Object.entries(ev).filter(([,v])=>v.length>=2).map(([n,v])=>[n,v[0][1],v.at(-1)[1],v.length]).sort((a,b)=>(b[2]/b[1])-(a[2]/a[1]));if(!L2.length)return '<p class="mute">Preciso de pelo menos 2 sessões do mesmo exercício nas últimas 8 semanas.</p>';
+    const up=L2.filter(x=>x[2]>x[1]*1.01).length,down=L2.filter(x=>x[2]<x[1]*.98).length;
+    return `<p><b>${up>down?'Sim, na maioria.':up===0?'Estagnado.':'Misto.'}</b> ${up} exercício${up!==1?'s':''} subindo, ${down} caindo, ${L2.length-up-down} ${L2.length-up-down!==1?'estáveis':'estável'} (1RM estimado, 8 semanas).</p>${L2.map(([n,a,b])=>`<div class="li"><span>${esc(n)}</span><span class="num">${c1(a)} → ${c1(b)} kg <span class="sm" style="color:${b>=a?'var(--gr)':'var(--co)'}">${b>=a?'+':''}${r0((b/a-1)*100)}%</span></span></div>`).join('')}${up===0?'<p>Se travou por 3+ semanas: confira sono, proteína e calorias, ou faça uma semana de deload.</p>':''}`}
+  if(id==='desc'){const g=(S.sleepGoal||8)*60,rest=periodKeys(addDays(t,-6),t).filter(k=>{const x=tl(k);return !x||x.went!=='sim'}).length;let streak=0;for(let i=0;i<10;i++){const x=tl(addDays(t,-i));if(x&&x.went==='sim')streak++;else if(i>0)break}
+    const ok=(W.sleep==null||W.sleep>=g-45)&&rest>=1&&streak<5;return `<p><b>${ok?'No geral, sim.':'Parece que não.'}</b></p>${W.sleep!=null?`<div class="li"><span>Sono médio (7 dias)</span><span class="num">${fmtDur(W.sleep)} / meta ${fmtDur(g)}</span></div>`:''}<div class="li"><span>Dias sem treino na semana</span><span class="num">${rest}</span></div><div class="li"><span>Dias seguidos treinando</span><span class="num">${streak}</span></div>${streak>=5?'<p>5 ou mais dias seguidos: encaixe um descanso.</p>':''}${W.sleep!=null&&W.sleep<g-45?'<p>O sono está curto; é o que mais pesa.</p>':''}`}
+  if(id==='recsem'){const ks=periodKeys(addDays(t,-6),t),lv=ks.map(k=>recovery(k).lvl).filter(Boolean),cnt={};lv.forEach(l=>cnt[l]=(cnt[l]||0)+1);if(!lv.length&&W.sleep==null)return '<p class="mute">Sem dados de recuperação na semana. Conecte o Oura ou registre o sono.</p>';
+    return `<p>${W.rd!=null?`Prontidão média <b>${r0(W.rd)}</b>${W2.rd!=null?` (semana anterior ${r0(W2.rd)})`:''}. `:''}${W.hrv!=null?`HRV ${r0(W.hrv)} ms${W2.hrv?` (${W.hrv>=W2.hrv?'+':''}${r0((W.hrv/W2.hrv-1)*100)}%)`:''}. `:''}${W.rhr!=null?`FC de repouso ${c1(W.rhr)} bpm. `:''}${W.sleep!=null?`Sono ${fmtDur(W.sleep)}.`:''}</p>${Object.entries(cnt).map(([l,n])=>`<div class="li"><span>${l}</span><span class="num">${n} dia${n>1?'s':''}</span></div>`).join('')}`}
+  if(id==='sonoperf'){const pairs=S.sessions.map(s=>{const sl=sleepOf(s.d);return sl?[sleepDur(sl),s]:null}).filter(Boolean);const g=(S.sleepGoal||8)*60,good=pairs.filter(([m])=>m>=g-30),bad=pairs.filter(([m])=>m<g-60);
+    if(good.length<3||bad.length<3)return `<p class="mute">Ainda poucos dados: tenho ${good.length} treinos depois de noites boas e ${bad.length} depois de noites curtas. Preciso de pelo menos 3 de cada.</p>`;
+    const rel=([,s])=>{let r=[];for(const e of s.ex){const pr=bestPR(e.n);let top=0;for(const x of e.sets)top=Math.max(top,e1rm(+x.kg,+x.reps));if(pr&&top)r.push(top/pr.v)}return avg(r)};const a1=avg(good.map(rel)),a2=avg(bad.map(rel)),rp1=avg(good.map(([,s])=>+s.rpe||null)),rp2=avg(bad.map(([,s])=>+s.rpe||null));
+    return `<p>Depois de noites boas, sua força ficou em <b>${r0((a1||0)*100)}%</b> do seu recorde em média; depois de noites curtas, <b>${r0((a2||0)*100)}%</b>.${rp1&&rp2?` RPE médio ${c1(rp1)} contra ${c1(rp2)}.`:''}</p><p>${a1&&a2&&a1-a2>.02?'Há uma associação: você rende mais quando dorme bem.':'Não aparece diferença clara até agora.'}</p><p class="sm">${good.length+bad.length} treinos comparados. Associação, não prova de causa.</p>`}
+  if(id==='dieta'||id==='peso'){if(!T)return need;const tr=trend(),a=tr.find(x=>x.d>=addDays(t,-28)),b=tr.at(-1);const o=S.prof.obj,on={emagrecer:'emagrecimento',hipertrofia:'hipertrofia',recomp:'recomposição',manter:'manutenção',condic:'condicionamento',saude:'saúde'}[o];
+    let wtxt='<p class="mute">Registre o peso algumas vezes por semana pra eu avaliar a tendência.</p>';if(a&&b&&a!==b){const days=Math.max(7,(new Date(b.d)-new Date(a.d))/864e5),wk=(b.t-a.t)/days*7,pc=wk/b.t*100;
+      const exp=o==='emagrecer'?[-1,-.3]:o==='hipertrofia'?[.1,.3]:[-.3,.2];const ok=pc>=exp[0]&&pc<=exp[1];
+      wtxt=`<p>Tendência de <b>${wk>0?'+':''}${c1(wk)} kg/semana</b> (${pc>0?'+':''}${c1(pc)}% do peso). Pra ${on}, o esperado é algo entre ${c1(exp[0])}% e ${c1(exp[1])}% por semana: <b>${ok?'dentro do esperado':pc<exp[0]?'caindo mais rápido que o esperado':'subindo mais que o esperado'}</b>.</p>${!ok?`<p>${pc<exp[0]?'Aumente umas 150–250 kcal por dia.':'Ajuste umas 150–250 kcal por dia na direção do objetivo e reavalie em 2–3 semanas.'}</p>`:''}`}
+    if(id==='peso')return wtxt+'<p class="sm">Usa a média móvel do peso, que tira o efeito da retenção de líquido.</p>';
+    return `<p>Objetivo: <b>${on}</b>. Meta de ${r0(T.kcal)} kcal e ${r0(T.P)} g de proteína.</p>${W.fedDays?`<div class="li"><span>Média 7 dias</span><span class="num">${r0(W.kcal)} kcal · ${r0(W.p)} g prot.</span></div>${W.tcal?`<div class="li"><span>Gasto médio (Oura)</span><span class="num">${r0(W.tcal)} kcal</span></div><div class="li"><span>Saldo médio</span><span class="num">${W.kcal-W.tcal>0?'+':''}${r0(W.kcal-W.tcal)} kcal/dia</span></div>`:''}`:'<p class="mute">Sem refeições registradas nos últimos 7 dias.</p>'}${wtxt}`}
+  if(id==='sinais'){const s=[],ks=periodKeys(addDays(t,-6),t),bh=baseline(addDays(t,-6),x=>x.sl?.hrv),br=baseline(addDays(t,-6),x=>x.sl?.rhr);
+    const lowH=ks.filter(k=>{const v=OD()[k]?.sl?.hrv;return v&&bh&&v<bh*.9}).length,highR=ks.filter(k=>{const v=OD()[k]?.sl?.rhr;return v&&br&&v>=br+4}).length,lowRd=ks.filter(k=>(OD()[k]?.rd??100)<70).length;
+    if(lowH>=3)s.push(`HRV abaixo da sua base em ${lowH} dos últimos 7 dias`);if(highR>=3)s.push(`FC de repouso elevada em ${highR} dias`);if(lowRd>=3)s.push(`Prontidão abaixo de 70 em ${lowRd} dias`);
+    const g=(S.sleepGoal||8)*60;if(W.sleep!=null&&W.sleep<g-60)s.push(`Sono médio de ${fmtDur(W.sleep)}`);if(W.rpe!=null&&W.rpe>=8.5)s.push(`RPE médio alto (${c1(W.rpe)})`);if(W.mood['Disposição física']!=null&&W.mood['Disposição física']<=2.5)s.push('Disposição física baixa');
+    if(W.evo.length&&W.evo.filter(([,a,b])=>b<a*.97).length>=2)s.push('Cargas caindo em mais de um exercício');
+    return `<p><b>${s.length>=3?'Sim, vários sinais.':s.length?'Alguns sinais leves.':'Não vejo sinais claros.'}</b></p>${s.map(x=>`<div style="display:flex;padding:3px 0">${dot(s.length>=3?R:A)}<span>${esc(x)}</span></div>`).join('')}${s.length>=3?'<p>Vale uma semana mais leve (deload), priorizar sono e checar calorias. Se vier junto com febre, dor fora do normal ou mal-estar, procure um médico.</p>':''}<p class="sm">Compara com a sua própria base dos dias anteriores.</p>`}
+  if(id==='melhorar'){const I=insights(W,W2);return I.out.length?`<p>As 3 coisas que mais pesariam agora:</p>${I.out.slice(0,3).map((x,i)=>`<p><b>${i+1}.</b> ${esc(x)}</p>`).join('')}${I.good.length?`<p class="sm">Indo bem: ${esc(I.good.join(' '))}</p>`:''}`:'<p>Com os dados da semana, nada se destaca como problema. Mantenha a consistência.</p>'}
+  return ''}
+let chat=[];
+function vAssist(){return `<div class="row sp"><button class="x" data-tab="inicio">‹ Início</button><span class="pill">${AI?'IA ativa':'análise local'}</span></div><h1>Assistente</h1>
+  <div class="card"><div class="row" style="gap:6px">${QS.map(([id,q])=>`<button class="ghost sm2" style="text-align:left;height:auto;padding:8px 12px" data-act="ask" data-v="${id}">${q}</button>`).join('')}</div></div>
+  <div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><input id="askq" placeholder="Ou escreva sua pergunta" autocomplete="off"><button class="co" data-act="askfree">Perguntar</button></div>
+  ${chat.slice().reverse().map(m=>`<div class="card"><p class="sm" style="margin:0 0 6px">${esc(m.q)}</p>${m.a}</div>`).join('')}
+  <p class="sm">Responde com os seus registros, mostrando a base de cada conclusão. Não substitui médico, nutricionista ou treinador.</p>`}
+function dataDigest(){const t=dk(),W=metrics(addDays(t,-6),t),T=targets(),st=muscleStats();return JSON.stringify({perfil:{objetivo:S.prof.obj,sexo:S.prof.sexo,idade:S.prof.idade,altura:S.prof.alt,peso:lastW()||S.prof.peso},metas:T&&{kcal:r0(T.kcal),prot:r0(T.P),carbo:r0(T.C),gord:r0(T.F)},semana:{kcal:W.kcal&&r0(W.kcal),prot:W.p&&r0(W.p),diasComRegistro:W.fedDays,sessoes:W.sessions,sonoMin:W.sleep&&r0(W.sleep),hrv:W.hrv&&r0(W.hrv),fcRep:W.rhr&&r1(W.rhr),prontidao:W.rd&&r0(W.rd),gastoOura:W.tcal&&r0(W.tcal),passos:W.steps&&r0(W.steps),agua:W.water&&r0(W.water)},seriesPorGrupo7d:Object.fromEntries(Object.keys(GR).map(g=>[g,r1(st[g].sets)])),evolucaoCargas:W.evo.slice(0,8),pesoTendencia:trend().slice(-10).map(x=>[x.d,r1(x.t)]),restricoes:S.prof.restr||''})}
+async function askFree(){const q=$('#askq').value.trim();if(!q)return;const nq=norm(q),hit=KW.find(([,re])=>re.test(nq));
+  if(AI){chat.push({q,a:'<p class="mute">Analisando…</p>'});render();const m=chat.at(-1);
+    try{const v=await AI.json(`Você é o assistente do app de saúde do usuário. Responda em português do Brasil, direto, usando SOMENTE os dados abaixo; se faltar dado, diga o que falta. Não invente números. Indique incerteza. Não recomende mudar medicamentos.\nDados: ${dataDigest()}\nPergunta: """${q.slice(0,500)}"""\nResponda em JSON: {"resposta":"texto curto, pode ter quebras de linha"}`,{modelTier:'default'});
+      m.a=String(v.resposta||'').split('\n').filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('')+'<p class="sm">Resposta da IA com base nos seus dados.</p>'}
+    catch(e){m.a=(hit?answer(hit[0]):'<p class="mute">Não entendi.</p>')+`<p class="sm">${esc(aiErr(e))} Respondi com a análise local.</p>`}render();return}
+  chat.push({q,a:hit?answer(hit[0]):`<p class="mute">Ainda não sei responder isso sem IA. Toque numa das perguntas acima, que cobrem proteína, refeições, treino, cargas, descanso, recuperação, sono, dieta, peso e rotina.</p>`});render()}
+
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
   return `<h1>Corpo</h1>
@@ -799,6 +943,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
    close,loadprog:loadProg,
+   relk:()=>{S.relK=b.dataset.v;render()},relcsv:relCSV,relpdf:()=>{try{window.print()}catch(e){toast('Use Compartilhar → Imprimir pra salvar em PDF')}},
+   ask:()=>{const q=QS.find(x=>x[0]===b.dataset.v);chat.push({q:q[1],a:answer(q[0])});render();scrollTo(0,0)},askfree:askFree,
    unfid:()=>unlockFace(false),unpin:unlockPin,locknow:lockNow,
    lockset:()=>open(`<h2>Ativar bloqueio</h2><label>Crie um PIN (4 a 8 números)</label><input id="lk_new" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"><label>Repita o PIN</label><input id="lk_new2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">
      <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:12px"><input type="checkbox" id="lk_face" style="width:20px;min-height:20px" ${window.PublicKeyCredential?'checked':'disabled'}> Usar Face ID ${window.PublicKeyCredential?'':'(não disponível aqui)'}</label>
@@ -925,7 +1071,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.p){S.prof[t.dataset.p]=t.value;save();render()}
   else if(t.dataset.f==='steps'){day(dk()).steps=t.value;save()}
   else if(t.dataset.f==='rpe'&&S.active){S.active.rpe=t.value;save()}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk_pin')unlockPin()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk_pin')unlockPin();if(e.key==='Enter'&&e.target.id==='askq')askFree()});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.rg&&rq.items){rq.items[+t.dataset.rg].g=numv(t.value.replace(',','.'));clearTimeout(t._r);t._r=setTimeout(()=>{const id=t.dataset.rg;rq.text=$('#rq_t').value;render();const n=document.querySelector(`[data-rg="${id}"]`);if(n){n.focus();const L=n.value.length;n.setSelectionRange(L,L)}},600);return}if(t.dataset.s&&S.active){const [i,j,k]=t.dataset.s.split('.');S.active.ex[+i].sets[+j][k]=t.value.replace(',','.');save()}});
 
