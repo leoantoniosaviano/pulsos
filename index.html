@@ -164,14 +164,20 @@ function makeAI(key,model){return {async json(prompt,opts={}){const content=[];
 function setupAI(){AI=S.cfg?.key&&S.cfg.on!==false?makeAI(S.cfg.key,S.cfg.model):null;imgOK=!!AI}
 function aiErr(e){const c=e&&e.code;return c==='auth'?'Chave da API inválida; confira no Perfil.':c==='rate_limited'?'Limite da API atingido; tente daqui a pouco.':c==='offline'?'Sem internet.':'A IA falhou agora.'}
 // fotos: IndexedDB local
-const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pulso',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pulso',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('ph'))d.createObjectStore('ph');if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbDo(mode,fn){const d=await idb();return new Promise((res,rej)=>{const tx=d.transaction('ph',mode),st=tx.objectStore('ph'),q=fn(st);tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})}
 const def=()=>({v:1,ts:0,prof:{sexo:'m',idade:'',alt:'',peso:'',ativ:1.55,obj:'recomp'},foods:[],favs:[],days:{},fichas:[],sessions:[],active:null,weights:[],measures:[]});
 let S=def(), tab='inicio', db=null, ref=null, saveT=null, sheet=null;
 try{const j=localStorage.getItem('pulso');if(j)S=Object.assign(def(),JSON.parse(j))}catch(e){}
 
-function save(){S.ts=Date.now();try{localStorage.setItem('pulso',JSON.stringify(S))}catch(e){toast('Memória do aparelho cheia: exporte um backup')}}
-async function boot(){setupAI();if(LK())lockNow();render();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+let idbT=null;
+function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setItem('pulso',j)}catch(e){toast('Memória do aparelho cheia: exporte um backup')}
+  clearTimeout(idbT);idbT=setTimeout(()=>{idbKV('readwrite',st=>{st.put(j,'state');for(const k of ['pulso_oura','pulso_lock'])st.put(localStorage.getItem(k),k);return null}).catch(()=>{})},300)}
+// cópia de segurança do estado no IndexedDB (sobrevive se o localStorage for limpo)
+function idbKV(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
+async function restoreIDB(){try{for(const k of ['pulso_oura','pulso_lock']){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
+  try{const j=await idbKV('readonly',st=>st.get('state'));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem('pulso',j)}catch(e){}return true}}catch(e){}return false}
+async function boot(){setupAI();if(LK())lockNow();render();if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
 const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
@@ -631,7 +637,7 @@ const PROXY_DEF='https://pulsos.leoantoniosaviano.workers.dev';
 const PXY=()=>((S.oura?.proxy||'').trim()||PROXY_DEF||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,'');
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64u=s=>{try{return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return ''}};
-const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem('pulso_oura',JSON.stringify(o))}catch(e){}return o};
+const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem('pulso_oura',JSON.stringify(o))}catch(e){}save();return o};
 async function tokenCall(px,body){const r=await fetch(px+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw {code:r.status===500?'secret':'auth',msg:j.error_description||j.error||''};return j}
 // token válido; renova sozinho quando há token de renovação (modo com intermediário)
 async function getTok(){const t=otokRaw();if(!t)return null;if(t.exp>Date.now())return t.t;if(!t.r)return null;const px=PXY();if(!px)return null;
@@ -656,7 +662,7 @@ async function ouraCatch(){const q=new URLSearchParams(location.search),h=new UR
     catch(e){toast(e.code==='secret'?'Falta o Client Secret no Cloudflare':'Oura recusou a troca do código; conecte de novo');return false}}
   if(!st0){showCode(o);return true}
   toast('Oura conectado');return true}
-async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem('pulso_oura')}catch(e){}if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
+async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem('pulso_oura')}catch(e){}save();if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
   do{const px=PXY(),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
     const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
@@ -726,7 +732,7 @@ function ouraSettings(){const tk=otok(),cid=S.oura?.cid||'';
 
 // ================= BLOQUEIO DO APP (Face ID via passkey do aparelho + PIN)
 const LK=()=>{try{return JSON.parse(localStorage.getItem('pulso_lock')||'null')}catch(e){return null}};
-const setLK=v=>{try{v?localStorage.setItem('pulso_lock',JSON.stringify(v)):localStorage.removeItem('pulso_lock')}catch(e){}};
+const setLK=v=>{try{v?localStorage.setItem('pulso_lock',JSON.stringify(v)):localStorage.removeItem('pulso_lock')}catch(e){}save()};
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const toB=u=>btoa(String.fromCharCode(...new Uint8Array(u))),fromB=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function pinHash(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return toB(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:fromB(salt),iterations:210000},k,256))}
@@ -748,7 +754,7 @@ async function setupLock(){const p=$('#lk_new').value,p2=$('#lk_new2').value;if(
 function lockSettings(){const L=LK();
   return `<div class="card"><h2>Segurança</h2>${L?`<p style="margin-top:0">Bloqueio ativo${L.cred?' com Face ID e PIN':' com PIN'}. Bloqueia ao abrir e depois de ${L.after||2} min fora do app.</p><div class="row"><button class="ghost sm2" data-act="lockoff">Desativar bloqueio</button><button class="ghost sm2" data-act="locknow">Bloquear agora</button></div>`:`<p class="sm" style="margin-top:0">Protege o app com Face ID e um PIN de reserva. Recomendado, já que ele guarda dados de saúde e o acesso ao Oura.</p><button class="co sm2" data-act="lockset">Ativar bloqueio</button>`}
    <p class="sm">O backup não leva o acesso ao Oura, a chave da IA nem o PIN. A página só consegue se conectar ao Oura, ao seu intermediário e à API da IA; qualquer outro destino é bloqueado.</p></div>`}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else{const L=LK();if(L&&!locked&&hiddenAt&&Date.now()-hiddenAt>(L.after||2)*60000)lockNow()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();save()}else{const L=LK();if(L&&!locked&&hiddenAt&&Date.now()-hiddenAt>(L.after||2)*60000)lockNow()}});
 
 const c1=v=>String(r1(v)).replace('.',',');
 // ================= RESUMO DO DIA, RELATÓRIOS E ASSISTENTE
@@ -955,7 +961,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim(),proxy:$('#o_px').value.trim()};save();ouraConnect()},osync:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}ouraSync(45)},
    ooff:async()=>{await ouraRevoke();render();toast('Oura desconectado; os dados já baixados continuam')},
    ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
-   opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
+   opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem('pulso_oura',JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}save();$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
    otest:async()=>{const px=($('#o_px')?.value||'').trim().replace(/\/+$/,'')||PXY();S.oura={...(S.oura||{}),proxy:px,cid:($('#o_cid')?.value||'').trim()};save();const out=[];
      try{const r=await fetch(px+'/v2/usercollection/daily_sleep');out.push(r.status===401?'✓ Intermediário respondendo':'⚠ Intermediário respondeu '+r.status+' (esperado 401)')}catch(e){out.push('✗ Não alcancei o intermediário em '+px+'. Confira o endereço, a internet, ou se o Worker está publicado.')}
      const t=otokRaw();out.push(t?(t.r?'✓ Login do Oura salvo (renovável)':t.exp>Date.now()?'✓ Login do Oura salvo (expira '+new Date(t.exp).toLocaleDateString('pt-BR')+')':'✗ Login do Oura expirado: toque em Reconectar'):'✗ Sem login do Oura: toque em Conectar');
@@ -1073,6 +1079,8 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.f==='rpe'&&S.active){S.active.rpe=t.value;save()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk_pin')unlockPin();if(e.key==='Enter'&&e.target.id==='askq')askFree()});
 document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.p){S.prof[t.dataset.p]=t.value;clearTimeout(t._p);t._p=setTimeout(save,400);return}
+  if(t.dataset.f==='ocid'||t.id==='o_px'){S.oura={...(S.oura||{}),[t.id==='o_px'?'proxy':'cid']:t.value.trim()};clearTimeout(t._p);t._p=setTimeout(save,400);return}
   if(t.dataset.rg&&rq.items){rq.items[+t.dataset.rg].g=numv(t.value.replace(',','.'));clearTimeout(t._r);t._r=setTimeout(()=>{const id=t.dataset.rg;rq.text=$('#rq_t').value;render();const n=document.querySelector(`[data-rg="${id}"]`);if(n){n.focus();const L=n.value.length;n.setSelectionRange(L,L)}},600);return}if(t.dataset.s&&S.active){const [i,j,k]=t.dataset.s.split('.');S.active.ex[+i].sets[+j][k]=t.value.replace(',','.');save()}});
 
 // ---------- cronômetro de descanso
