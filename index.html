@@ -634,7 +634,7 @@ function ouraCatch(){const h=location.hash;if(!h||!/access_token=|error=/.test(h
   if(!st0){setTimeout(()=>open(`<h2>Oura autorizado</h2><p>O login abriu fora do app. Se você usa o Pulso pelo ícone da tela de início, copie o código abaixo, volte pro app e cole em <b>Perfil → Oura Ring → Colar código</b>.</p><textarea readonly id="o_code" style="min-height:90px">${esc(tkn+'|'+exp)}</textarea><div class="row" style="margin-top:10px"><button class="co" data-act="ocodecopy">Copiar código</button><button class="ghost" data-act="close">Fechar</button></div><p class="sm">Esse código dá acesso aos seus dados do Oura por 30 dias. Não compartilhe.</p>`),300);return true}
   toast('Oura conectado');return true}
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
-  do{const px=(S.oura?.proxy||'').trim().replace(/\/+$/,''),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
+  do{const px=((S.oura?.proxy||'').trim()||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,''),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
     const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
     const j=await r.json();out.push(...(j.data||[]));next=j.next_token}while(next&&++guard<10);return out}
 const hm=iso=>{const m=String(iso||'').match(/T(\d{2}:\d{2})/);return m?m[1]:''};

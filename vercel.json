@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/v2/usercollection/:p*", "destination": "/api/oura?p=:p*" }
+  ]
+}
