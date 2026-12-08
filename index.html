@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-07-i';
+const APPVER='2026-12-07-j';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -202,7 +202,11 @@ function targets(){const p=S.prof,w=+p.peso||lastW(),h=+p.alt,a=+p.idade;
   const pg={emagrecer:2,hipertrofia:1.8,recomp:2,manter:1.6,condic:1.6,saude:1.4}[p.obj]||1.6;
   let wRef=w,refNote='';if(ibL&&ibL.pgc!=null&&ibL.mg!=null){const lean=ibL.peso-ibL.mg,tg=+(p.pgcAlvo||(p.sexo==='f'?25:18));if(ibL.pgc>tg+5){wRef=Math.max(lean/(1-tg/100),w*.7);refNote=`Proteína e gordura calculadas pelo peso-alvo (${r1(wRef)} kg, com ${tg}% de gordura), não pelo peso atual.`}}
   const P=pg*wRef,F=.8*wRef,C=Math.max(0,(kcal-P*4-F*9)/4);
-  return {refNote,tmb,get,kcal,P,F,C,fb:14*kcal/1000,water:35*w,imc:w/((h/100)**2),w}}
+  const R={refNote,tmb,get,kcal,P,F,C,fb:14*kcal/1000,water:35*w,imc:w/((h/100)**2),w,custom:false};
+  // metas definidas por profissional (nutricionista) substituem as calculadas
+  const cu=p.cust;if(cu&&cu.on){for(const [k,f] of [['kcal','kcal'],['P','P'],['C','C'],['F','F'],['fb','fb'],['water','water']]){const v=+cu[k];if(v>0)R[f]=v}
+    if(+cu.kcal>0&&!(+cu.C>0))R.C=Math.max(0,(R.kcal-R.P*4-R.F*9)/4);R.custom=true;R.refNote=''}
+  return R}
 function lastW(){const a=S.weights;return a.length?a[a.length-1].kg:0}
 function totals(k){const t={k:0,p:0,c:0,f:0,fb:0},m=day(k).meals;for(const key in m)for(const it of m[key]){t.k+=it.k;t.p+=it.p;t.c+=it.c;t.f+=it.f;t.fb+=it.fb}return t}
 const e1rm=(kg,r)=>r>0?kg*(1+r/30):0;
@@ -251,10 +255,10 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
    <div class="row" style="gap:6px;flex-wrap:nowrap;flex:none">${[['assist','Assistente','M12 3a7 7 0 00-7 7c0 2.4 1.2 4.5 3 5.7V19l3-2h1a7 7 0 000-14z'],['relatorio','Relatórios','M4 20V10M10 20V4M16 20v-7M22 20H2'],['perfil','Perfil','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']].map(([t,l,p])=>`<button class="ghost ic" data-tab="${t}" aria-label="${l}" title="${l}" style="padding:0;width:44px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg></button>`).join('')}</div></div>
   ${al.map(([s,x])=>`<div class="alr" style="background:color-mix(in srgb,${s==='bad'?'var(--co)':'var(--am)'} 18%,var(--card));border:1px solid ${s==='bad'?'var(--co)':'var(--am)'}">${dot(s==='bad'?R:A)}${esc(x)}</div>`).join('')}
   <div class="hero">
-   <div class="sm">Calorias de hoje</div>
+   <div class="row sp" style="flex-wrap:nowrap"><div class="sm">Calorias de hoje${T.custom?' · metas da nutricionista':''}</div><button class="ghost" style="min-height:32px;padding:0 10px;font-size:13px;border-radius:10px" data-act="custgoals">${T.custom?'Editar metas':'Cadastrar metas'}</button></div>
    <div style="font-size:clamp(30px,10vw,42px);font-weight:800;line-height:1.05;letter-spacing:-.02em;color:${over&&-rest>150?'var(--co)':'var(--ink)'}">${rest>=0?`Restam ${r0(rest).toLocaleString('pt-BR')}`:`${r0(-rest).toLocaleString('pt-BR')} acima`}<small style="font-size:16px;font-weight:600;color:var(--mute)"> kcal</small></div>
    <div class="kbar"><i style="width:${pc(t.k)}%;background:${over?'linear-gradient(90deg,var(--co),#ff8a6a)':'var(--co)'}"></i><span class="kmk" style="left:calc(${pc(T.kcal)}% - 1px);background:var(--ink)" title="meta"></span>${tcal?`<span class="kmk" style="left:calc(${pc(tcal)}% - 1px);background:var(--bl)" title="gasto"></span>`:''}</div>
-   <div class="k3 num"><div><span class="sm">Comido</span><b style="color:var(--co)">${r0(t.k)}</b></div><div><span class="sm">▍Meta</span><b>${r0(T.kcal)}</b></div><div><span class="sm" style="color:var(--bl)">▍Gasto${tcal?' (Oura)':' est.'}</span><b>${r0(tcal||T.get)}</b></div></div>
+   <div class="k3 num"><div><span class="sm">Comido</span><b style="color:var(--co)">${r0(t.k)}</b></div><div><span class="sm">▍Meta${T.custom?' (nutri)':''}</span><b>${r0(T.kcal)}</b></div><div><span class="sm" style="color:var(--bl)">▍Gasto${tcal?' (Oura)':' est.'}</span><b>${r0(tcal||T.get)}</b></div></div>
    ${tcal?`<p class="sm" style="margin:6px 0 0">Saldo do dia: <b style="color:${t.k-tcal>0?'var(--co)':'var(--gr)'}">${t.k-tcal>0?'+':''}${r0(t.k-tcal)} kcal</b>${t.k-tcal<0?' (déficit)':''}</p>`:''}
    <div class="rings4">${miniRing(t.p,T.P,'var(--vi)','Proteína','g',1)}${miniRing(t.c,T.C,'var(--am)','Carbo','g')}${miniRing(t.f,T.F,'#ff8a6a','Gordura','g')}${miniRing(t.fb,T.fb,'var(--gr)','Fibras','g',1)}</div>
    <div class="row" style="margin-top:14px;gap:8px"><button class="co sm2" style="flex:1" data-tab="refeicao">+ Refeição</button><button class="ghost sm2" style="flex:1" data-act="sugg">O que comer?</button></div>
@@ -1015,7 +1019,7 @@ function realTDEE(){const t=dk(),a=addDays(t,-27),fed=periodKeys(a,t).filter(k=>
   if(fed.length<14||tr.length<6)return {ok:false,fed:fed.length,w:tr.length};
   const days=Math.max(14,(new Date(tr.at(-1).d)-new Date(tr[0].d))/864e5),dW=tr.at(-1).t-tr[0].t,intake=avg(fed.map(k=>totals(k).k));
   const est=intake-dW*7700/days,oura=avg(periodKeys(a,t).map(k=>OD()[k]?.tcal||null));return {ok:true,est,intake,dW,days,fed:fed.length,w:tr.length,oura}}
-function adjustCard(){const T=targets();if(!T)return '';const R=realTDEE(),off=+S.prof.kcalOff||0;
+function adjustCard(){const T=targets();if(!T||T.custom)return '';const R=realTDEE(),off=+S.prof.kcalOff||0;
   if(!R.ok)return `<div class="card"><h2>Ajuste automático das metas</h2><p class="sm" style="margin:0">Precisa de 14 dias com refeições registradas e 6 pesagens nas últimas 4 semanas (agora: ${R.fed} dias e ${R.w} pesagens). Aí o app calcula seu gasto real pelo que você comeu e como o peso mudou.</p>${off?`<p class="sm">Ajuste atual: ${off>0?'+':''}${off} kcal. <button class="ghost sm2" data-act="adjreset">Desfazer</button></p>`:''}</div>`;
   const base=T.get-off,ratio=T.kcal/(T.get||1),sugK=Math.round(R.est*ratio/10)*10,newOff=Math.max(-600,Math.min(600,Math.round((R.est-base)/10)*10)),diff=newOff-off;
   return `<div class="card"><h2>Ajuste automático das metas</h2>
@@ -1165,6 +1169,14 @@ function treatPanel(){const s=glpSups()[0];
   return treatCard().replace('<h2>Tratamento: ','<div class="row sp"><h2 style="margin:0">Tratamento: ').replace(/<\/h2>/,`</h2><button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar</button></div>`)
     .replace('<div class="li"><span>Última aplicação</span>',`<button class="${done?'ghost':'co'}" style="width:100%;margin:10px 0" data-act="suptk" data-id="${esc(id)}" data-s="${s.id}">${done?'✓ Aplicação de hoje marcada (desfazer)':'Marcar aplicação de hoje'}</button><div class="li"><span>Última aplicação</span>`)+labDetails()}
 function labDetails(){return `<div class="card"><details><summary style="cursor:pointer;font-weight:700">Exames laboratoriais</summary><div style="margin-top:8px"><button class="sm2" data-act="addex">+ Resultado</button>${examList()}</div></details></div>`}
+function custSheet(){const cu=S.prof.cust||{},T=targets()||{};const f=(k,l,u,ph)=>`<div><label>${l} (${u})</label><input id="cg_${k}" inputmode="decimal" value="${cu[k]!=null&&cu[k]!==''?esc(cu[k]):''}" placeholder="${ph!=null?r0(ph):''}"></div>`;
+  open(`<div class="row sp"><h2 style="margin:0">Metas da nutricionista</h2><button class="x" data-act="close">✕</button></div>
+  <p class="sm">Digite as metas que o profissional passou. O que ficar em branco continua calculado pelo app (o número claro é o cálculo atual).</p>
+  <div class="g2">${f('kcal','Calorias por dia','kcal',T.kcal)}${f('P','Proteína','g',T.P)}${f('C','Carboidrato','g',T.C)}${f('F','Gordura','g',T.F)}${f('fb','Fibras','g',T.fb)}${f('water','Água','ml',T.water)}</div>
+  <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:12px"><input type="checkbox" id="cg_on" style="width:20px;min-height:20px" ${cu.on!==false?'checked':''}> Usar estas metas no app</label>
+  <p class="sm" id="cg_chk"></p>
+  <div class="row" style="margin-top:10px"><button class="co" data-act="custsave">Salvar</button>${cu.on?'<button class="ghost" data-act="custoff">Voltar pro cálculo</button>':''}<button class="ghost" data-act="close">Cancelar</button></div>`)}
+function custCheck(){const el=$('#cg_chk');if(!el)return;const g=k=>parseFloat(String($('#cg_'+k).value).replace(',','.'))||0,k=g('kcal'),m=g('P')*4+g('C')*4+g('F')*9;el.textContent=k&&g('P')&&g('C')&&g('F')?`Os macros somam ${r0(m)} kcal${Math.abs(m-k)>k*.08?` (a meta é ${r0(k)}; diferença de ${r0(m-k)} kcal, normal se a nutri arredondou)`:', bate com a meta'}.`:''}
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
   return `<h1>Corpo</h1>${inbodyCard()}${treatPanel()}
@@ -1189,7 +1201,7 @@ function vPerfil(){const p=S.prof,T=targets();const o=(v,l,cur)=>`<option value=
    <label>Objetivo</label><select data-p="obj">${o('emagrecer','Emagrecimento',p.obj)}${o('hipertrofia','Hipertrofia',p.obj)}${o('recomp','Recomposição corporal',p.obj)}${o('manter','Manutenção',p.obj)}${o('condic','Condicionamento',p.obj)}${o('saude','Saúde e longevidade',p.obj)}</select>
    <label>Restrições, alergias e alimentos a evitar</label><textarea data-p="restr" style="min-height:70px" placeholder="Ex.: intolerância à lactose, não como camarão">${esc(p.restr||'')}</textarea>
    <label>Preferências alimentares</label><textarea data-p="pref" style="min-height:70px" placeholder="Ex.: gosto de ovos no café, almoço com arroz e feijão, nada de peixe">${esc(p.pref||'')}</textarea><p class="sm">A IA respeita esses campos nas sugestões, substituições e no plano.</p></div>
-  ${T?`<div class="card"><h2>Suas metas calculadas</h2>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
+  ${T?`<div class="card"><div class="row sp"><h2 style="margin:0">${T.custom?'Suas metas (nutricionista)':'Suas metas calculadas'}</h2><button class="ghost sm2" data-act="custgoals">${T.custom?'Editar':'Usar metas da nutri'}</button></div>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
    <p class="sm">${T.refNote?esc(T.refNote)+' ':''}TMB ${(S.inbody||[]).at(-1)?.tmb&&S.prof.ibTMB!==false?'medida no InBody':'pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%'}. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>${adjustCard()}`:''}
   ${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA, usando a TACO no aparelho. Com uma chave da API da Anthropic, o app passa a estimar por foto, entender descrições livres e montar planos mais variados. Se a IA falhar, ele volta pro modo local sozinho.</p>
    <label>Chave da API (console.anthropic.com)</label><input type="password" id="ai_k" value="${esc(S.cfg?.key||'')}" placeholder="sk-ant-…" autocomplete="off">
@@ -1214,7 +1226,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,trsetup:()=>supSheet({n:'Monjaro',tipo:'med',freq:'semanal',glp1:true,ini:dk(),pd:1}),setobj:()=>{S.prof.obj=b.dataset.v;save();close();render();toast('Objetivo: emagrecimento')},
+   close,loadprog:loadProg,custgoals:custSheet,
+   custsave:()=>{const o={on:$('#cg_on').checked};for(const k of ['kcal','P','C','F','fb','water']){const v=parseFloat(String($('#cg_'+k).value).replace(',','.'));o[k]=isFinite(v)&&v>0?v:''}if(o.on&&!o.kcal&&!o.P)return toast('Preencha ao menos calorias ou proteína');S.prof.cust=o;save();close();render();toast(o.on?'Metas da nutricionista em uso':'Metas salvas (desativadas)')},
+   custoff:()=>{S.prof.cust={...(S.prof.cust||{}),on:false};save();close();render();toast('Voltou pro cálculo do app')},trsetup:()=>supSheet({n:'Monjaro',tipo:'med',freq:'semanal',glp1:true,ini:dk(),pd:1}),setobj:()=>{S.prof.obj=b.dataset.v;save();close();render();toast('Objetivo: emagrecimento')},
    gfx:()=>{const d=day(dk());(d.gfx||(d.gfx={}))[b.dataset.k]=+b.dataset.v;save();render()},ibadd:ibManual,
    ibadd2:()=>{const o={id:'ibm'+uid(),d:$('#ibm_d').value||dk(),h:'',src:'manual'};for(const [k] of IBF){const v=parseFloat(String($('#ibm_'+k).value).replace(',','.'));if(isFinite(v))o[k]=v}if(!o.peso)return toast('Informe ao menos o peso');if(o.mg!=null&&o.pgc==null)o.pgc=o.mg/o.peso*100;if(o.pgc!=null&&o.mg==null)o.mg=o.peso*o.pgc/100;ibAdd([o]);close();render();toast('Exame salvo')},
    ibdel:()=>{S.inbody=(S.inbody||[]).filter(x=>x.id!==b.dataset.id);save();render()},pgq:()=>{$('#pg').value=b.dataset.v;$('#pg').dispatchEvent(new Event('input'))},addprod:()=>productSheet(b.dataset.m||''),pdsave:()=>pdSave(b.dataset.m),
@@ -1362,6 +1376,7 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk_pin')unlockPin();if(e.key==='Enter'&&e.target.id==='askq')askFree()});
 document.addEventListener('input',e=>{const t=e.target;
   if(/^pd_(k|p|c|f)$/.test(t.id)){pdCheck();return}
+  if(/^cg_/.test(t.id)){custCheck();return}
   if(t.dataset.p){S.prof[t.dataset.p]=t.value;clearTimeout(t._p);t._p=setTimeout(save,400);return}
   if(t.dataset.f==='ocid'||t.id==='o_px'){S.oura={...(S.oura||{}),[t.id==='o_px'?'proxy':'cid']:t.value.trim()};clearTimeout(t._p);t._p=setTimeout(save,400);return}
   if(t.dataset.rg&&rq.items){rq.items[+t.dataset.rg].g=numv(t.value.replace(',','.'));clearTimeout(t._r);t._r=setTimeout(()=>{const id=t.dataset.rg;rq.text=$('#rq_t').value;render();const n=document.querySelector(`[data-rg="${id}"]`);if(n){n.focus();const L=n.value.length;n.setSelectionRange(L,L)}},600);return}if(t.dataset.s&&S.active){const [i,j,k]=t.dataset.s.split('.');S.active.ex[+i].sets[+j][k]=t.value.replace(',','.');save()}});
