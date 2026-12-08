@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-07-d';
+const APPVER='2026-12-07-e';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -127,7 +127,7 @@ const restrWords=()=>String(S.prof.restr||'').split(/[,;\n]/).map(s=>norm(s).rep
 const okFood=f=>{const n=norm(f.n);return !restrWords().some(w=>n.includes(w)||w.split(' ').some(x=>x.length>3&&n.includes(x)))};
 const pickF=q=>searchFoods(q,6).find(okFood);
 // sugestão local: proteína + carboidrato + vegetal ajustados ao que falta
-function localSuggest(rest0,meal){const T=targets()||{kcal:2000,P:120},rest={...rest0,k:Math.min(rest0.k,T.kcal*.35),p:Math.min(rest0.p,Math.max(25,T.P*.35))},light=rest.k<350;
+function localSuggest(rest0,meal){const T=targets()||{kcal:2000,P:120},rest={...rest0,k:Math.min(rest0.k,T.kcal*.35),p:Math.min(rest0.p,Math.max(25,T.P*.35))},light=rest.k<350||glp1On();
   const CAP=n=>/^ovo/i.test(n)?150:/whey/i.test(n)?40:/atum/i.test(n)?120:/iogurte/i.test(n)?340:/cottage/i.test(n)?200:220;
   const PR=light?['iogurte natural','ovo galinha inteiro cozido','queijo cottage','whey protein']:['frango peito sem pele grelhado','carne bovina patinho sem gordura grelhado','ovo galinha inteiro cozido','atum conserva oleo','tilapia file','carne bovina acem moido cozido'];
   const CB=meal==='cafe'||meal==='lanche'?['pao trigo frances','aveia flocos crua','banana prata crua','tapioca goma hidratada','mamao papaia cru']:['arroz tipo 1 cozido','batata doce cozida','mandioca cozida','macarrao trigo cozido','feijao carioca cozido'];
@@ -200,8 +200,9 @@ function targets(){const p=S.prof,w=+p.peso||lastW(),h=+p.alt,a=+p.idade;
   const adj={emagrecer:-.15,hipertrofia:.1,recomp:-.05,manter:0,condic:0,saude:0}[p.obj]??0;
   const kcal=Math.max(get*(1+adj),tmb*1.1);
   const pg={emagrecer:2,hipertrofia:1.8,recomp:2,manter:1.6,condic:1.6,saude:1.4}[p.obj]||1.6;
-  const P=pg*w,F=.8*w,C=Math.max(0,(kcal-P*4-F*9)/4);
-  return {tmb,get,kcal,P,F,C,fb:14*kcal/1000,water:35*w,imc:w/((h/100)**2),w}}
+  let wRef=w,refNote='';if(ibL&&ibL.pgc!=null&&ibL.mg!=null){const lean=ibL.peso-ibL.mg,tg=+(p.pgcAlvo||(p.sexo==='f'?25:18));if(ibL.pgc>tg+5){wRef=Math.max(lean/(1-tg/100),w*.7);refNote=`Proteína e gordura calculadas pelo peso-alvo (${r1(wRef)} kg, com ${tg}% de gordura), não pelo peso atual.`}}
+  const P=pg*wRef,F=.8*wRef,C=Math.max(0,(kcal-P*4-F*9)/4);
+  return {refNote,tmb,get,kcal,P,F,C,fb:14*kcal/1000,water:35*w,imc:w/((h/100)**2),w}}
 function lastW(){const a=S.weights;return a.length?a[a.length-1].kg:0}
 function totals(k){const t={k:0,p:0,c:0,f:0,fb:0},m=day(k).meals;for(const key in m)for(const it of m[key]){t.k+=it.k;t.p+=it.p;t.c+=it.c;t.f+=it.f;t.fb+=it.fb}return t}
 const e1rm=(kg,r)=>r>0?kg*(1+r/30):0;
@@ -225,7 +226,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   if(rest<-200)rec.push(`Você passou ${r0(-rest)} kcal da meta. Um dia não muda a tendência; olhe a média da semana.`);
   if(!todaySess.length&&next)rec.push(`Próximo treino na sequência: ${esc(next.name)}.`);
   if(!rec.length)rec.push('Tudo dentro do planejado até agora.');
-  const WG=waterGoal(k).g,slp=(S.sleep||{})[k],sdue=(S.sups||[]).flatMap(s=>supTimes(s).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length,tlx=tl(k);
+  const WG=waterGoal(k).g,slp=(S.sleep||{})[k],sdue=(S.sups||[]).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length,tlx=tl(k);
   return `<div class="row sp"><p class="mute" style="text-transform:capitalize;margin:0">${hoje}</p><div class="row" style="gap:6px"><button class="ghost sm2" data-tab="assist">Assistente</button><button class="ghost sm2" data-tab="relatorio">Relatórios</button><button class="ghost sm2" data-tab="perfil">Perfil</button></div></div>${dayBrief(k)}<h1>${rest>=0?r0(rest)+' kcal restantes':r0(-rest)+' kcal acima'}</h1>
   <div class="card rings"><svg viewBox="0 0 150 150">${ring(64,t.k,T.kcal,'var(--co)')}${ring(49,d.water,WG,'var(--bl)')}${ring(34,t.p,T.P,'var(--vi)')}</svg>
    <div><div class="sm">Consumido</div><div class="big num">${r0(t.k)}</div><div class="sm num">meta ${r0(T.kcal)} kcal · gasto ${OD()[k]?.tcal?'Oura '+r0(OD()[k].tcal):'est. '+r0(T.get)}</div>
@@ -602,17 +603,20 @@ function vAgua(){const k=dk(),d=day(k),{g,why}=waterGoal(k),log=d.wlog||[];const
 // ---- suplementos, medicamentos e exames
 const supTimes=s=>String(s.hor||'').split(',').map(x=>x.trim()).filter(Boolean);
 function vSup(){const k=dk(),d=day(k),L=S.sups||[];const tk=d.sup||{};
-  const due=L.flatMap(s=>supTimes(s).map(h=>[s,h])).sort((a,b)=>a[1]<b[1]?-1:1);
-  return `<div class="card"><h2>Hoje</h2>${due.length?due.map(([s,h])=>{const id=s.id+'@'+h,ok=tk[id];return `<div class="li"><div><div>${esc(h)} · ${esc(s.n)}</div><div class="sm">${esc(s.dose||'')}</div></div><button class="chk ${ok?'on':''}" style="width:44px" data-act="suptk" data-id="${esc(id)}" data-s="${s.id}" aria-label="tomado">✓</button></div>`}).join(''):'<p class="mute">Cadastre seus suplementos e medicamentos com os horários.</p>'}</div>
+  const due=L.flatMap(s=>dueTimes(s,k).map(h=>[s,h])).sort((a,b)=>a[1]<b[1]?-1:1);
+  return `${treatCard()}<div class="card"><h2>Hoje</h2>${due.length?due.map(([s,h])=>{const id=s.id+'@'+h,ok=tk[id];return `<div class="li"><div><div>${esc(h)} · ${esc(s.n)}</div><div class="sm">${esc(s.dose||'')}</div></div><button class="chk ${ok?'on':''}" style="width:44px" data-act="suptk" data-id="${esc(id)}" data-s="${s.id}" aria-label="tomado">✓</button></div>`}).join(''):'<p class="mute">Cadastre seus suplementos e medicamentos com os horários.</p>'}</div>
   <div class="card"><div class="row sp"><h2 style="margin:0">Cadastrados</h2><button class="sm2" data-act="addsup">+ Adicionar</button></div>
-   ${L.map(s=>{const per=supTimes(s).length*(+s.pd||1),left=per?Math.floor((+s.est||0)/per):null;return `<div class="li"><div><div>${esc(s.n)} <span class="pill">${s.tipo==='med'?'medicamento':'suplemento'}</span></div><div class="sm">${esc(s.dose||'')} · ${esc(s.hor||'sem horário')} · estoque ${esc(s.est||0)}${left!=null&&s.est?` (≈${left} dias)`:''}</div>${left!=null&&s.est!==''&&left<=7?'<div class="sm" style="color:var(--co)">Estoque acabando</div>':''}</div><div class="row"><button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar</button></div></div>`}).join('')}
+   ${L.map(s=>{const per=supTimes(s).length*(+s.pd||1)/(s.freq==='semanal'?7:1),left=per?Math.floor((+s.est||0)/per):null;return `<div class="li"><div><div>${esc(s.n)} <span class="pill">${s.tipo==='med'?'medicamento':'suplemento'}</span></div><div class="sm">${esc(s.dose||'')} · ${s.freq==='semanal'?'toda '+WD[+s.wd||0].toLowerCase()+' ':''}${esc(s.hor||'sem horário')}${s.glp1?' · GLP-1':''} · estoque ${esc(s.est||0)}${left!=null&&s.est?` (≈${left} dias)`:''}</div>${left!=null&&s.est!==''&&left<=7?'<div class="sm" style="color:var(--co)">Estoque acabando</div>':''}</div><div class="row"><button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar</button></div></div>`}).join('')}
    <p class="sm">Isto organiza o que você já usa. Dose e horário de medicamento seguem a prescrição; o app não sugere mudanças. Lembretes no celular precisam do app nativo (etapa final).</p></div>
   <div class="card"><div class="row sp"><h2 style="margin:0">Efeitos e observações</h2><button class="sm2" data-act="addfx">+ Registrar</button></div>${(S.fx||[]).slice(-8).reverse().map(f=>`<div class="li"><div><div>${esc(f.n)}</div><div class="sm">${fmtD(f.d)} · ${esc(f.t)}</div></div></div>`).join('')||'<p class="mute">Nada registrado.</p>'}</div>
   <div class="card"><div class="row sp"><h2 style="margin:0">Exames laboratoriais</h2><button class="sm2" data-act="addex">+ Resultado</button></div>${examList()}</div>`}
 function examList(){const by={};(S.exams||[]).forEach(e=>(by[e.n]||(by[e.n]=[])).push(e));const ks=Object.keys(by).sort();if(!ks.length)return '<p class="mute">Registre resultados (ex.: vitamina D, ferritina, glicemia) pra acompanhar ao longo do tempo.</p>';
   return ks.map(n=>{const a=by[n].sort((x,y)=>x.d<y.d?-1:1),l=a.at(-1);return `<div class="li"><div><div>${esc(n)}</div><div class="sm num">${a.map(e=>fmtD(e.d)+'/'+e.d.slice(2,4)+': '+esc(e.v)).join(' → ')} ${esc(l.u||'')}${l.ref?' · ref. '+esc(l.ref):''}</div></div><button class="x" data-act="rmex" data-n="${esc(n)}" aria-label="apagar">✕</button></div>`}).join('')+'<p class="sm">Interpretação dos exames é com seu médico.</p>'}
 function supSheet(s){s=s||{};open(`<h2>${s.id?'Editar':'Novo'} item</h2><label>Nome</label><input id="su_n" value="${esc(s.n||'')}" placeholder="Ex.: Creatina"><label>Tipo</label>${sel('su_t',[['sup','Suplemento'],['med','Medicamento']],s.tipo||'sup')}
-  <label>Dose (como prescrita ou usada)</label><input id="su_d" value="${esc(s.dose||'')}" placeholder="Ex.: 5 g"><label>Horários (separe por vírgula)</label><input id="su_h" value="${esc(s.hor||'')}" placeholder="08:00, 20:00">
+  <label>Dose (como prescrita ou usada)</label><input id="su_d" value="${esc(s.dose||'')}" placeholder="Ex.: 5 g"><div class="g2"><div><label>Frequência</label>${sel('su_fq',[['diaria','Diária'],['semanal','Semanal']],s.freq||'diaria')}</div><div><label>Dia (se semanal)</label>${sel('su_wd',WD.map((w,i)=>[i,w]),s.wd||0)}</div></div>
+  <label>Horário(s) (separe por vírgula)</label><input id="su_h" value="${esc(s.hor||'')}" placeholder="08:00, 20:00">
+  <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:12px"><input type="checkbox" id="su_g" style="width:20px;min-height:20px" ${s.glp1?'checked':''}> Medicamento GLP-1 para perda de peso (ex.: Monjaro, Ozempic, Wegovy)</label>
+  <label>Início do tratamento</label><input type="date" id="su_ini" value="${esc(s.ini||'')}">
   <div class="g2"><div><label>Estoque (unidades/doses)</label><input id="su_e" inputmode="decimal" value="${esc(s.est??'')}"></div><div><label>Unidades por dose</label><input id="su_p" inputmode="decimal" value="${esc(s.pd||1)}"></div></div>
   <div class="row" style="margin-top:12px"><button class="co" data-act="supsave" data-id="${s.id||''}">Salvar</button>${s.id?`<button class="ghost" data-act="supdel" data-id="${s.id}">Excluir</button>`:''}<button class="ghost" data-act="close">Cancelar</button></div>`)}
 
@@ -621,7 +625,7 @@ const HAB=[['luz','Luz natural pela manhã'],['med','Meditação'],['along','Alo
 const MOODS=[['humor','Humor'],['energia','Energia'],['estresse','Estresse'],['foco','Concentração'],['disp','Disposição física']];
 const allHab=()=>[...HAB,...(S.habits||[]).map(h=>[h.id,h.n])];
 function vHab(){const d=day(dk()),h=d.hab||{},m=d.mood||{};
-  return `<div class="card"><h2>Hábitos de hoje</h2>${allHab().map(([k,l])=>`<label class="row" style="color:var(--ink);font-size:16px;gap:10px;flex-wrap:nowrap;margin:8px 0"><input type="checkbox" style="width:22px;min-height:22px;flex:none" data-hab="${esc(k)}" ${h[k]?'checked':''}>${esc(l)}</label>`).join('')}<button class="ghost sm2" data-act="addhab">+ Hábito personalizado</button></div>
+  return `${gfxCard()}<div class="card"><h2>Hábitos de hoje</h2>${allHab().map(([k,l])=>`<label class="row" style="color:var(--ink);font-size:16px;gap:10px;flex-wrap:nowrap;margin:8px 0"><input type="checkbox" style="width:22px;min-height:22px;flex:none" data-hab="${esc(k)}" ${h[k]?'checked':''}>${esc(l)}</label>`).join('')}<button class="ghost sm2" data-act="addhab">+ Hábito personalizado</button></div>
   <div class="card"><h2>Como você está</h2>${MOODS.map(([k,l])=>`<div style="margin:10px 0"><div class="row sp sm"><span style="color:var(--ink)">${l}</span><span class="num">${m[k]||'—'}/5</span></div><div class="g3" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px">${[1,2,3,4,5].map(v=>`<button class="${m[k]==v?'co':'ghost'} sm2" data-act="mood" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
    <label>Intestino</label><select data-f="intest">${[['','—'],['normal','Normal'],['preso','Preso'],['solto','Solto']].map(([v,l])=>`<option value="${v}" ${d.intest===v?'selected':''}>${l}</option>`).join('')}</select>
    <label>Sintomas físicos</label><input data-f="sint" value="${esc(d.sint||'')}" placeholder="Ex.: dor de cabeça, lombar travada"></div>
@@ -796,7 +800,9 @@ function dayBrief(k){const T=targets(),t=totals(k),d=day(k),o=OD()[k]||{},L=[];
   if(o.tcal)L.push([N,`Gasto até agora ${r0(o.tcal)} kcal · saldo ${t.k-o.tcal>0?'+':''}${r0(t.k-o.tcal)}`]);
   const steps=o.steps??(+d.steps||null);if(steps!=null)L.push([steps>=8000?G:steps>=5000?A:R,`Passos ${steps.toLocaleString('pt-BR')}`]);
   const x=tl(k),nf=nextFicha();L.push([x?.went==='sim'?G:N,x?.went==='sim'?`Treinou: ${x.what||'registrado'}`:x?.went==='descanso'?'Dia de descanso':nf?`Treino previsto: ${nf.name}`:'Sem treino registrado']);
-  const due=(S.sups||[]).flatMap(s=>supTimes(s).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length;if(due)L.push([A,`${due} dose${due>1?'s':''} de suplemento/medicamento pendente${due>1?'s':''}`]);
+  const due=(S.sups||[]).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length;if(due)L.push([A,`${due} dose${due>1?'s':''} de suplemento/medicamento pendente${due>1?'s':''}`]);
+  if(glp1On()){const i=L.findIndex(x=>/^Proteína/.test(x[1]));if(i>0)L.unshift(L.splice(i,1)[0]);const li=lowIntake();if(li&&li.lowK)L.unshift([R,`Comendo pouco: média de ${r0(li.kc)} kcal nos últimos 3 dias, abaixo do seu metabolismo. Risco de perder músculo`]);else if(li&&li.lowP)L.unshift([R,`Proteína baixa nos últimos 3 dias (média ${r0(li.p)} g)`]);
+    for(const s of glpSups()){if(weeklyLate(s,k))L.unshift([R,`Dose semanal de ${s.n} não marcada`]);else if(isDueDay(s,k)&&!Object.keys(d.sup||{}).some(x=>x.startsWith(s.id+'@')&&d.sup[x]))L.unshift([A,`Hoje é dia de ${s.n}`])}}
   if(!L.length)return '';
   return `<div class="card" style="border-color:color-mix(in srgb,var(--co) 35%,var(--line))"><div class="row sp"><h2 style="margin:0">Seu dia</h2><span class="sm">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>${L.map(([c,txt])=>`<div style="display:flex;align-items:center;padding:5px 0;font-size:15px">${dot(c)}<span>${esc(txt)}</span></div>`).join('')}</div>`}
 
@@ -858,6 +864,8 @@ function vRel(){const kind=S.relK||'semana',[a,b]=periodOf(kind),[pa,pb]=periodO
   ${sec('Corpo',[M.w1!=null&&row('Peso (tendência)',`${f1(M.w1)} kg`+(M.w0!=null&&M.w0!==M.w1?` <span class="sm">(${M.w1-M.w0>0?'+':''}${f1(M.w1-M.w0)})</span>`:'')),...M.meas.map(([l,d,u])=>row(l,`${d>0?'+':''}${f1(d)} ${u}`))])}
   ${sec('Treino',[row('Sessões',cmp(M.sessions,P.sessions,f0)),M.went+M.missed?row('Treinou · faltou',`${M.went} · ${M.missed}`):'',M.plan!=null&&row('Seguiu o plano',r0(M.plan*100)+'%'),M.vol?row('Volume total',cmp(M.vol/1000,P.vol/1000,f1)+' t'):'',M.min!=null&&row('Duração média',f0(M.min)+' min'),M.rpe!=null&&row('RPE médio',f1(M.rpe)),M.sportMin?row('Outros esportes',f0(M.sportMin)+' min'):'',
     ...Object.entries(M.groups).sort((x,y)=>y[1]-x[1]).map(([g,v])=>row(GR[g],`${f1(v/M.weeks)} séries/sem`)),...M.prs.map(([n,v])=>row('Recorde: '+esc(n),`${f1(v)} kg (1RM est.)`)),...M.evo.slice(0,8).map(([n,x,y])=>row(esc(n),`${f1(x)} → ${f1(y)} kg <span class="sm" style="color:${y>=x?'var(--gr)':'var(--co)'}">${y>=x?'+':''}${r0((y/x-1)*100)}%</span>`))])}
+  ${glp1On()?sec('Tratamento',(()=>{const s0=glpSups()[0],ks=periodKeys(a,b),taken=ks.filter(k=>Object.keys(day(k).sup||{}).some(x=>x.startsWith(s0.id+'@')&&day(k).sup[x])).length,exp=s0.freq==='semanal'?Math.max(1,Math.floor(ks.length/7)):ks.length,fx=GFX.map(([g,l])=>[l,avg(ks.map(k=>day(k).gfx?.[g]??null))]).filter(x=>x[1]!=null);
+    return [row('Aplicações marcadas',`${taken} de ~${exp}`),...fx.map(([l,v])=>row(l,c1(v)+'/3'))]})()):''}
   ${sec('Sono e recuperação',[M.sleep!=null&&row('Sono médio',cmp(M.sleep,P.sleep,fd)),M.sleepQ!=null&&row('Qualidade',f1(M.sleepQ)+'/5'),M.sleepN&&row('Noites curtas (1 h abaixo da meta)',`${M.sleepShort} de ${M.sleepN}`),M.ss!=null&&row('Nota do sono (Oura)',cmp(M.ss,P.ss,f0)),M.rd!=null&&row('Prontidão',cmp(M.rd,P.rd,f0)),M.hrv!=null&&row('HRV',cmp(M.hrv,P.hrv,f0)+' ms'),M.rhr!=null&&row('FC de repouso',cmp(M.rhr,P.rhr,f1,true)+' bpm'),M.stress!=null&&row('Estresse alto',cmp(M.stress,P.stress,f0,true)+' min/dia')])}
   ${sec('Atividade e hidratação',[M.steps!=null&&row('Passos',cmp(M.steps,P.steps,f0)),M.tcal!=null&&row('Gasto total (Oura)',cmp(M.tcal,P.tcal,f0)+' kcal'),M.tcal!=null&&M.kcal!=null&&row('Saldo médio',`${M.kcal-M.tcal>0?'+':''}${f0(M.kcal-M.tcal)} kcal/dia`),M.water!=null&&row('Água média',cmp(M.water/1000,P.water!=null?P.water/1000:null,f1)+' L'),row('Dias na meta de água',`${M.waterDays} de ${M.n}`)])}
   ${sec('Hábitos e bem-estar',[...Object.entries(M.hab).filter(([,v])=>v).map(([l,v])=>row(esc(l),`${v} de ${M.n} dias`)),...Object.entries(M.mood).filter(([,v])=>v!=null).map(([l,v])=>row(l,f1(v)+'/5'))])}
@@ -1077,13 +1085,44 @@ function inbodyCard(){const A=S.inbody||[],L=A.at(-1),P=A.at(-2),F=A[0];
   const ser=k=>{const v=A.map(x=>x[k]).filter(x=>x!=null);if(v.length<2)return '';const mn=Math.min(...v),mx=Math.max(...v),f=IBF.find(x=>x[0]===k);
     return `<div style="margin:8px 0"><div class="row sp sm"><span>${f[1]}</span><span class="num">${fmtv(v[0],f[3])} → ${fmtv(v.at(-1),f[3])} ${f[2]}</span></div><div style="display:flex;align-items:flex-end;gap:4px;height:44px">${A.map(x=>x[k]==null?'':`<div title="${fmtD(x.d)}" style="flex:1;max-width:40px;border-radius:4px 4px 0 0;background:var(--co);opacity:.85;height:${8+((x[k]-mn)/((mx-mn)||1))*36}px"></div>`).join('')}</div></div>`};
   return `<div class="card">${head}<p class="sm" style="margin:6px 0 10px">Último: ${fmtD(L.d)}/${L.d.slice(2,4)}${L.h?' '+L.h:''} · ${A.length} exame${A.length>1?'s':''}${P?' · diferenças contra o anterior':''}</p>
-   <div class="g2">${['pgc','mg','mme','visc','peso','imc','tmb','score'].map(tile).join('')}</div>${eff}
+   <div class="g2">${['pgc','mg','mme','visc','peso','imc','tmb','score'].map(tile).join('')}</div>${treatmentEffect()}${eff}
    ${toLose>.5?`<div class="li"><span>Meta de gordura corporal</span><span class="num"><input data-f="pgcAlvo" inputmode="decimal" value="${tgt}" style="width:60px;min-height:34px;padding:4px 6px;text-align:center"> %</span></div><p class="sm">Mantendo a massa magra atual (${fmtv(lean,1)} kg), ${fmtv(tgt,0)}% de gordura dá cerca de <b>${fmtv(tW,1)} kg</b>, ou seja, uns <b>${fmtv(toLose,1)} kg de gordura</b> a perder. Num ritmo saudável (0,4–0,7 kg de gordura por semana), algo entre ${r0(toLose/.7)} e ${r0(toLose/.4)} semanas.</p>`:''}
    ${A.length>=2?`<h2 style="font-size:16px;margin:14px 0 4px">Evolução</h2>${['pgc','mg','mme','visc'].map(ser).join('')}`:''}
    ${L.tmb?`<label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:10px"><input type="checkbox" data-f="ibtmb" style="width:20px;min-height:20px" ${S.prof.ibTMB!==false?'checked':''}> Usar o metabolismo basal do InBody (${r0(L.tmb)} kcal) nas metas, no lugar da fórmula</label>`:''}
    <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">Todos os exames</summary>${A.slice().reverse().map(x=>`<div class="li"><span class="num">${fmtD(x.d)}/${x.d.slice(2,4)} · ${fmtv(x.peso,1)} kg · ${fmtv(x.pgc,1)}% · MME ${fmtv(x.mme,1)}</span><button class="x" data-act="ibdel" data-id="${esc(x.id)}">✕</button></div>`).join('')}</details>
    <p class="sm">Faixas de referência gerais para adultos; bioimpedância varia com hidratação, refeição e horário. Use pra ver tendência, não diagnóstico.</p></div>`}
 function ibManual(){open(`<h2>Registrar exame de bioimpedância</h2><label>Data</label><input type="date" id="ibm_d" value="${dk()}"><div class="g2">${IBF.map(([k,l,u])=>`<div><label>${l}${u?' ('+u+')':''}</label><input id="ibm_${k}" inputmode="decimal"></div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="co" data-act="ibadd2">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`)}
+
+// ================= TRATAMENTO GLP-1 (ex.: Monjaro) e doses semanais
+const wdOf=k=>(new Date(k+'T12:00').getDay()+6)%7; // 0 = segunda
+const isDueDay=(s,k)=>s.freq!=='semanal'||wdOf(k)===(+s.wd||0);
+const dueTimes=(s,k)=>isDueDay(s,k)?supTimes(s):[];
+function lastTaken(s){const ks=Object.keys(S.days).sort().reverse();for(const k of ks){const t=S.days[k].sup||{};if(Object.keys(t).some(x=>x.startsWith(s.id+'@')&&t[x]))return k}return null}
+const glpSups=()=>(S.sups||[]).filter(s=>s.glp1);
+const glp1On=()=>glpSups().length>0;
+const glp1Start=()=>{const a=glpSups().map(s=>s.ini).filter(Boolean).sort();return a[0]||null};
+function weeklyLate(s,k){if(s.freq!=='semanal')return false;const lt=lastTaken(s);const daysSince=lt?(new Date(k)-new Date(lt))/864e5:99;const dueWd=+s.wd||0,todayWd=wdOf(k);return daysSince>=7&&todayWd!==dueWd&&((todayWd-dueWd+7)%7)<=3}
+const GFX=[['nau','Náusea'],['cons','Intestino preso'],['ref','Refluxo / azia'],['ape','Falta de apetite'],['cans','Cansaço']];
+function gfxCard(){if(!glp1On())return '';const d=day(dk()),g=d.gfx||{};
+  return `<div class="card"><h2>Efeitos do tratamento</h2><p class="sm" style="margin-top:0">0 = nada, 3 = forte. Ajuda a ver se os efeitos se concentram nos dias depois da dose.</p>${GFX.map(([k,l])=>`<div style="margin:8px 0"><div class="sm" style="color:var(--ink)">${l}</div><div class="g3" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px">${[0,1,2,3].map(v=>`<button class="${g[k]===v?'co':'ghost'} sm2" data-act="gfx" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}</div>`}
+// média de cada efeito por dia após a dose (D0 = dia da aplicação)
+function gfxPattern(){const S1=glpSups()[0];if(!S1)return null;const doses=Object.keys(S.days).filter(k=>Object.keys(S.days[k].sup||{}).some(x=>x.startsWith(S1.id+'@')&&S.days[k].sup[x])).sort();if(!doses.length)return null;
+  const acc={};for(const k of Object.keys(S.days)){const g=S.days[k].gfx;if(!g)continue;const prev=doses.filter(x=>x<=k).at(-1);if(!prev)continue;const dd=Math.round((new Date(k)-new Date(prev))/864e5);if(dd>6)continue;for(const [s] of GFX)if(g[s]!=null){(acc[s]||(acc[s]=Array.from({length:7},()=>[])))[dd].push(g[s])}}
+  return Object.keys(acc).length?acc:null}
+function treatCard(){if(!glp1On())return '';const s=glpSups()[0],lt=lastTaken(s),st=glp1Start(),P=gfxPattern(),k=dk();
+  const nextIn=s.freq==='semanal'?((+s.wd||0)-wdOf(k)+7)%7:null;
+  return `<div class="card" style="border-color:var(--vi)"><h2>Tratamento: ${esc(s.n)}</h2>
+   <div class="li"><span>Última aplicação</span><span class="num">${lt?fmtD(lt):'—'}</span></div>${nextIn!=null?`<div class="li"><span>Próxima</span><span class="num">${nextIn===0?'hoje':nextIn===1?'amanhã':WD[(+s.wd||0)]}</span></div>`:''}${st?`<div class="li"><span>Início</span><span class="num">${fmtD(st)}/${st.slice(2,4)}</span></div>`:''}
+   ${weeklyLate(s,k)?'<p style="color:var(--co)">A dose desta semana ainda não foi marcada como aplicada.</p>':''}
+   ${P?`<h2 style="font-size:15px;margin:12px 0 4px">Efeitos por dia após a dose</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="num" style="text-align:center;color:var(--mute)">D${i}</td>`).join('')}</tr>${GFX.filter(([g])=>P[g]).map(([g,l])=>`<tr><td style="padding:3px 6px 3px 0">${l}</td>${P[g].map(a=>{const v=avg(a);return `<td class="num" style="text-align:center;padding:3px;background:${v==null?'transparent':`color-mix(in srgb,var(--co) ${r0((v/3)*80)}%,transparent)`};border-radius:6px">${v==null?'·':c1(v)}</td>`}).join('')}</tr>`).join('')}</table></div><p class="sm">D0 = dia da aplicação. Média de 0 a 3.</p>`:'<p class="sm">Registre os efeitos em Rotina → Hábitos e marque as aplicações aqui; o padrão aparece depois de algumas semanas.</p>'}
+   <p class="sm">Dose e ajustes são com o seu médico. Náusea forte, vômitos frequentes ou dor abdominal intensa: procure atendimento.</p></div>`}
+// alerta de comer pouco (comum com GLP-1): média dos últimos 3 dias completos com registro
+function lowIntake(){const T=targets();if(!T)return null;const ks=[1,2,3,4,5,6].map(i=>addDays(dk(),-i)).filter(k=>totals(k).k>300).slice(0,3);if(ks.length<3)return null;
+  const kc=avg(ks.map(k=>totals(k).k)),p=avg(ks.map(k=>totals(k).p));return {kc,p,lowK:kc<T.tmb*.9,lowP:p<T.P*.7}}
+function treatmentEffect(){const st=glp1Start(),A=S.inbody||[];if(!st||A.length<2)return '';const base=A.filter(x=>x.d<=st).at(-1)||A[0],L=A.at(-1);if(base===L)return '';const E=ibEffect(base,L),pl=E.dW<0?Math.max(0,Math.min(1,E.dF/E.dW)):null;
+  return `<div style="border-left:4px solid var(--vi);padding:4px 0 4px 12px;margin:14px 0"><div class="sm">Desde o início do tratamento (${fmtD(base.d)})</div><b style="font-size:18px">${E.dW<0?`${fmtv(-E.dW,1)} kg a menos`:'Peso estável ou subindo'}</b>
+   <div class="g3 sm num" style="margin-top:6px"><span>Gordura ${E.dF>0?'+':''}${fmtv(E.dF,1)} kg</span><span>Magra ${E.dL>0?'+':''}${fmtv(E.dL,1)} kg</span><span>${pl!=null?`${r0(pl*100)}% foi gordura`:''}</span></div>
+   ${pl!=null?`<p class="sm" style="margin:6px 0 0;color:${pl>=.75?'var(--gr)':pl>=.6?'var(--am)':'var(--co)'}">${pl>=.75?'Ótimo: o peso que saiu foi principalmente gordura.':pl>=.6?'Razoável. Mais proteína e treino de força ajudam a segurar o músculo.':'Está saindo muita massa magra. Priorize proteína e treino de força e comente com o médico.'}</p>`:''}</div>`}
 
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
@@ -1110,7 +1149,7 @@ function vPerfil(){const p=S.prof,T=targets();const o=(v,l,cur)=>`<option value=
    <label>Restrições, alergias e alimentos a evitar</label><textarea data-p="restr" style="min-height:70px" placeholder="Ex.: intolerância à lactose, não como camarão">${esc(p.restr||'')}</textarea>
    <label>Preferências alimentares</label><textarea data-p="pref" style="min-height:70px" placeholder="Ex.: gosto de ovos no café, almoço com arroz e feijão, nada de peixe">${esc(p.pref||'')}</textarea><p class="sm">A IA respeita esses campos nas sugestões, substituições e no plano.</p></div>
   ${T?`<div class="card"><h2>Suas metas calculadas</h2>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
-   <p class="sm">TMB pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>${adjustCard()}`:''}
+   <p class="sm">${T.refNote?esc(T.refNote)+' ':''}TMB ${(S.inbody||[]).at(-1)?.tmb&&S.prof.ibTMB!==false?'medida no InBody':'pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%'}. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>${adjustCard()}`:''}
   ${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA, usando a TACO no aparelho. Com uma chave da API da Anthropic, o app passa a estimar por foto, entender descrições livres e montar planos mais variados. Se a IA falhar, ele volta pro modo local sozinho.</p>
    <label>Chave da API (console.anthropic.com)</label><input type="password" id="ai_k" value="${esc(S.cfg?.key||'')}" placeholder="sk-ant-…" autocomplete="off">
    <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap"><input type="checkbox" style="width:20px;min-height:20px" id="ai_on" ${S.cfg?.on===false?'':'checked'}> Usar IA quando houver chave</label>
@@ -1134,7 +1173,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,ibadd:ibManual,
+   close,loadprog:loadProg,setobj:()=>{S.prof.obj=b.dataset.v;save();close();render();toast('Objetivo: emagrecimento')},
+   gfx:()=>{const d=day(dk());(d.gfx||(d.gfx={}))[b.dataset.k]=+b.dataset.v;save();render()},ibadd:ibManual,
    ibadd2:()=>{const o={id:'ibm'+uid(),d:$('#ibm_d').value||dk(),h:'',src:'manual'};for(const [k] of IBF){const v=parseFloat(String($('#ibm_'+k).value).replace(',','.'));if(isFinite(v))o[k]=v}if(!o.peso)return toast('Informe ao menos o peso');if(o.mg!=null&&o.pgc==null)o.pgc=o.mg/o.peso*100;if(o.pgc!=null&&o.mg==null)o.mg=o.peso*o.pgc/100;ibAdd([o]);close();render();toast('Exame salvo')},
    ibdel:()=>{S.inbody=(S.inbody||[]).filter(x=>x.id!==b.dataset.id);save();render()},pgq:()=>{$('#pg').value=b.dataset.v;$('#pg').dispatchEvent(new Event('input'))},addprod:()=>productSheet(b.dataset.m||''),pdsave:()=>pdSave(b.dataset.m),
    barcode:()=>barcodeSheet(b.dataset.m||autoMeal()),bcgo:()=>barcodeFind($('#bc_n').value,b.dataset.m),
@@ -1202,8 +1242,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    slpsave:()=>{const k=b.dataset.d;(S.sleep||(S.sleep={}))[k]={bed:$('#sl_b').value,wake:$('#sl_w').value,lat:numv($('#sl_l').value),aw:numv($('#sl_a').value),q:+$('#sl_q').value};save();close();render()},
    suptk:()=>{const d=day(dk()),tk=d.sup||(d.sup={}),s=(S.sups||[]).find(x=>x.id===b.dataset.s),id=b.dataset.id;tk[id]=!tk[id];if(s&&s.est!==''&&s.est!=null)s.est=Math.max(0,r1((+s.est||0)+(tk[id]?-1:1)*(+s.pd||1)));save();render()},
    addsup:()=>supSheet(null),editsup:()=>supSheet((S.sups||[]).find(x=>x.id===b.dataset.id)),
-   supsave:()=>{const n=$('#su_n').value.trim();if(!n)return toast('Dê um nome');const o={n,tipo:$('#su_t').value,dose:$('#su_d').value.trim(),hor:$('#su_h').value.split(',').map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x)).map(x=>x.padStart(5,'0')).join(', '),est:$('#su_e').value===''?'':numv($('#su_e').value.replace(',','.')),pd:numv($('#su_p').value.replace(',','.'))||1};
-     const id=b.dataset.id,L=S.sups||(S.sups=[]);if(id)Object.assign(L.find(x=>x.id===id),o);else L.push({id:uid(),...o});save();close();render()},
+   supsave:()=>{const n=$('#su_n').value.trim();if(!n)return toast('Dê um nome');const o={n,tipo:$('#su_t').value,dose:$('#su_d').value.trim(),hor:$('#su_h').value.split(',').map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x)).map(x=>x.padStart(5,'0')).join(', '),est:$('#su_e').value===''?'':numv($('#su_e').value.replace(',','.')),pd:numv($('#su_p').value.replace(',','.'))||1,freq:$('#su_fq').value,wd:+$('#su_wd').value,glp1:$('#su_g').checked,ini:$('#su_ini').value||($('#su_g').checked?dk():'')};
+     const id=b.dataset.id,L=S.sups||(S.sups=[]);if(id)Object.assign(L.find(x=>x.id===id),o);else L.push({id:uid(),...o});save();close();render();if(o.glp1&&S.prof.obj!=='emagrecer')open(`<h2>Mudar objetivo pra emagrecimento?</h2><p class="mute">Com o tratamento, o app passa a mirar perda de gordura preservando músculo: déficit moderado e proteína alta.</p><div class="row"><button class="co" data-act="setobj" data-v="emagrecer">Mudar</button><button class="ghost" data-act="close">Manter ${esc(S.prof.obj)}</button></div>`)},
    supdel:()=>{S.sups=S.sups.filter(x=>x.id!==b.dataset.id);save();close();render()},
    addfx:()=>open(`<h2>Efeito ou observação</h2><label>Suplemento/medicamento</label>${sel('fx_n',(S.sups||[]).map(x=>[x.n,x.n]).concat([['Outro','Outro']]),'')}<label>O que notou</label><input id="fx_t" placeholder="Ex.: enjoo depois de tomar em jejum"><div class="row" style="margin-top:12px"><button class="co" data-act="addfx2">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    addfx2:()=>{const t=$('#fx_t').value.trim();if(!t)return;(S.fx||(S.fx=[])).push({d:dk(),n:$('#fx_n').value,t:t.slice(0,200)});save();close();render()},
