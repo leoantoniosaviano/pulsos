@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-07-c';
+const APPVER='2026-12-07-d';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -196,7 +196,7 @@ const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
 // ---------- cálculos
 function targets(){const p=S.prof,w=+p.peso||lastW(),h=+p.alt,a=+p.idade;
   if(!w||!h||!a)return null;
-  const tmb=10*w+6.25*h-5*a+(p.sexo==='m'?5:-161), get=tmb*(+p.ativ)+Math.max(-600,Math.min(600,+p.kcalOff||0));
+  const ibL=(S.inbody||[]).at(-1),tmb=(p.ibTMB!==false&&ibL&&ibL.tmb)?ibL.tmb:10*w+6.25*h-5*a+(p.sexo==='m'?5:-161), get=tmb*(+p.ativ)+Math.max(-600,Math.min(600,+p.kcalOff||0));
   const adj={emagrecer:-.15,hipertrofia:.1,recomp:-.05,manter:0,condic:0,saude:0}[p.obj]??0;
   const kcal=Math.max(get*(1+adj),tmb*1.1);
   const pg={emagrecer:2,hipertrofia:1.8,recomp:2,manter:1.6,condic:1.6,saude:1.4}[p.obj]||1.6;
@@ -1034,9 +1034,60 @@ function pdSave(m){const n=$('#pd_n').value.trim();if(!n)return toast('Dê um no
   const food={id:'u'+uid(),n,k:g('k'),p:g('p'),c:g('c'),f:g('f'),fb:g('fb'),m:{na:g('na'),acu:g('acu'),sat:g('sat')},src:'meu',por,...(un?{un:{n:un,g:por/(uq||1)}}:{})};
   S.foods.unshift(food);save();close();toast('Produto salvo');if(m)portionSheet(food,m);else render()}
 
+// ================= INBODY / BIOIMPEDÂNCIA
+const IBF=[['peso','Peso','kg',1],['pgc','Gordura corporal','%',1],['mg','Massa gorda','kg',1],['mme','Massa muscular esquelética','kg',1],['slm','Massa magra mole','kg',1],['imc','IMC','kg/m²',1],['visc','Gordura visceral','nível',0],['tmb','Metabolismo basal','kcal',0],['score','InBody Score','pts',0],['rcq','Relação cintura-quadril','',2]];
+// melhor = 'down' | 'up' | null (neutro)
+const IBDIR={peso:null,pgc:'down',mg:'down',mme:'up',slm:'up',imc:'down',visc:'down',tmb:'up',score:'up',rcq:'down'};
+const IBH=[['peso',/^(peso|weight)/],['mme',/massa muscular|skeletal muscle|^mme|^smm/],['slm',/soft lean/],['mg',/massa gorda|body fat mass/],['imc',/^(imc|bmi)/],['pgc',/gordura corporal|percent body fat|^pbf/],['tmb',/basal metabolic|^bmr|metabolismo basal/],['score',/inbody score|pontua/],['rcq',/waist hip|cintura.quadril/],['visc',/visceral/]];
+function csvSplit(line,sep){const out=[];let cur='',q=false;for(const ch of line){if(ch==='"'){q=!q;continue}if(ch===sep&&!q){out.push(cur);cur='';continue}cur+=ch}out.push(cur);return out.map(x=>x.trim())}
+function parseInBodyCSV(txt){const L=String(txt).replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(L.length<2)return [];const sep=(L[0].match(/;/g)||[]).length>(L[0].match(/,/g)||[]).length?';':',';
+  const H=csvSplit(L[0],sep).map(h=>norm(h)),col={};H.forEach((h,i)=>{if(/^(data|date)/.test(h))col.d=i;for(const [k,re] of IBH)if(col[k]==null&&re.test(h))col[k]=i});
+  if(col.d==null||col.peso==null)return [];
+  return L.slice(1).map(l=>{const c=csvSplit(l,sep),raw=(c[col.d]||'').replace(/\D/g,'');if(raw.length<8)return null;
+    const o={id:'ib'+raw,d:`${raw.slice(0,4)}-${raw.slice(4,6)}-${raw.slice(6,8)}`,h:raw.length>=12?`${raw.slice(8,10)}:${raw.slice(10,12)}`:'',src:'InBody'};
+    for(const [k] of IBF){if(col[k]==null)continue;const v=parseFloat(String(c[col[k]]||'').replace(',','.'));if(isFinite(v))o[k]=v}
+    if(o.peso&&o.mg!=null&&o.pgc==null)o.pgc=o.mg/o.peso*100;if(o.peso&&o.pgc!=null&&o.mg==null)o.mg=o.peso*o.pgc/100;return o.peso?o:null}).filter(Boolean)}
+function ibAdd(list){const A=S.inbody||(S.inbody=[]);let n=0;for(const o of list){const i=A.findIndex(x=>x.id===o.id||(x.d===o.d&&x.h===o.h));if(i>=0)A[i]={...A[i],...o};else{A.push(o);n++}
+    if(!S.weights.some(w=>w.d===o.d)){S.weights.push({d:o.d,kg:o.peso});S.weights.sort((a,b)=>a.d<b.d?-1:1)}}
+  A.sort((a,b)=>(a.d+a.h)<(b.d+b.h)?-1:1);save();return n}
+// faixas de referência gerais (adulto); só orientam, não diagnosticam
+function ibRef(k,v){const m=S.prof.sexo!=='f';const R={pgc:m?[10,20]:[18,28],imc:[18.5,25],visc:[1,9],rcq:m?[.8,.9]:[.75,.85]}[k];if(!R||v==null)return null;return v<R[0]?['abaixo','var(--am)']:v<=R[1]?['normal','var(--gr)']:['acima','var(--co)']}
+const fmtv=(v,dg)=>v==null?'—':(dg?v.toFixed(dg):String(Math.round(v))).replace('.',',');
+function ibDelta(k,a,b){if(a==null||b==null)return '';const d=b-a,dg=IBF.find(x=>x[0]===k)[3];if(Math.abs(d)<(dg?.05:.5))return '<span class="sm">=</span>';const dir=IBDIR[k],good=dir?((d<0)===(dir==='down')):null;
+  return `<span class="sm" style="color:${good==null?'var(--mute)':good?'var(--gr)':'var(--co)'}">${d>0?'+':''}${fmtv(d,dg)}</span>`}
+function ibEffect(a,b){const days=Math.max(1,(new Date(b.d)-new Date(a.d))/864e5),wk=days/7,dW=b.peso-a.peso,dF=(b.mg??0)-(a.mg??0),dL=dW-dF,dM=(b.mme!=null&&a.mme!=null)?b.mme-a.mme:null;
+  let tag,txt,col;
+  if(dF<-.3&&dL>=-.2){tag='Recomposição corporal';col='var(--gr)';txt=`Perdeu ${fmtv(-dF,1)} kg de gordura ${dL>.2?`e ganhou ${fmtv(dL,1)} kg de massa magra`:'mantendo a massa magra'}. É o melhor cenário.`}
+  else if(dW<-.3){const q=Math.max(0,Math.min(1,dF/dW));tag=q>=.75?'Perda de peso de qualidade':q>=.5?'Perda de peso razoável':'Perdendo massa magra junto';col=q>=.75?'var(--gr)':q>=.5?'var(--am)':'var(--co)';txt=`${r0(q*100)}% do peso perdido foi gordura (ideal: acima de 75%).${q<.75?' Proteína alta, treino pesado e déficit moderado ajudam a preservar músculo.':''}`}
+  else if(dW>.3){const q=Math.max(0,Math.min(1,dL/dW));tag=q>=.5?'Ganho com boa parte magra':'Ganho mais de gordura';col=q>=.5?'var(--gr)':'var(--co)';txt=`${r0(q*100)}% do peso ganho foi massa magra.`}
+  else{tag='Estável';col='var(--mute)';txt='Peso e composição praticamente iguais. A bioimpedância varia ±1–2% de gordura entre medições; tendências de 2+ exames dizem mais.'}
+  return {tag,txt,col,days,wk,dW,dF,dL,dM,fatRate:dF/wk}}
+function ibPeriod(a,b){const M=metrics(a.d,addDays(b.d,-1));return [['Calorias médias',M.kcal!=null?r0(M.kcal)+' kcal':null],['Proteína média',M.p!=null?r0(M.p)+' g ('+c1(M.p/((a.peso+b.peso)/2))+' g/kg)':null],['Treinos',M.sessions?`${M.sessions} (${c1(M.sessions/M.weeks)}/semana)`:null],['Sono médio',M.sleep!=null?fmtDur(M.sleep):null],['Gasto médio (Oura)',M.tcal!=null?r0(M.tcal)+' kcal':null],['Passos/dia',M.steps!=null?r0(M.steps).toLocaleString('pt-BR'):null]].filter(x=>x[1])}
+function inbodyCard(){const A=S.inbody||[],L=A.at(-1),P=A.at(-2),F=A[0];
+  const head=`<div class="row sp"><h2 style="margin:0">InBody / bioimpedância</h2><div class="row" style="gap:6px"><label class="btn ghost sm2" style="display:inline-flex;align-items:center;margin:0;background:transparent;color:var(--ink);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;border-radius:11px;cursor:pointer">Importar CSV<input type="file" accept=".csv,text/csv,text/plain" id="ib_f" style="display:none"></label><button class="sm2" data-act="ibadd">+ Manual</button></div></div>`;
+  if(!L)return `<div class="card">${head}<p class="mute">No app do InBody: Relatório → Detail → <b>Exportar dados</b>. Salve o arquivo e importe aqui. Também dá pra digitar os números.</p></div>`;
+  const tile=k=>{const f=IBF.find(x=>x[0]===k),v=L[k];if(v==null)return '';const ref=ibRef(k,v);return `<div style="background:var(--bg);border-radius:14px;padding:10px 12px"><div class="sm">${f[1]}</div><div class="num" style="font-size:22px;font-weight:800">${fmtv(v,f[3])}<span class="sm" style="font-weight:400"> ${f[2]}</span></div><div class="sm">${ref?`<span style="color:${ref[1]}">${ref[0]}</span> `:''}${P?ibDelta(k,P[k],v):''}</div></div>`};
+  const lean=L.peso-(L.mg??0),tgt=+(S.prof.pgcAlvo||(S.prof.sexo==='f'?25:18)),tW=lean/(1-tgt/100),toLose=L.peso-tW;
+  let eff='';if(P){const E=ibEffect(F===P?P:P,L),E0=A.length>2?ibEffect(F,L):null;
+    eff=`<div style="border-left:4px solid ${E.col};padding:4px 0 4px 12px;margin:14px 0"><div class="sm">Desde o exame anterior (${r0(E.days)} dias)</div><b style="font-size:18px;color:${E.col}">${E.tag}</b><p style="margin:4px 0">${E.txt}</p>
+      <div class="g3 sm num" style="margin-top:6px"><span>Peso ${E.dW>0?'+':''}${fmtv(E.dW,1)} kg</span><span>Gordura ${E.dF>0?'+':''}${fmtv(E.dF,1)} kg</span><span>Magra ${E.dL>0?'+':''}${fmtv(E.dL,1)} kg</span></div>${E.dM!=null?`<div class="sm num">Músculo esquelético ${E.dM>0?'+':''}${fmtv(E.dM,1)} kg · gordura ${E.fatRate<0?'caindo':'subindo'} ${fmtv(Math.abs(E.fatRate),2)} kg/semana</div>`:''}</div>
+      ${ibPeriod(P,L).length?`<div class="sm" style="margin-bottom:4px">O que você fez nesse período</div>${ibPeriod(P,L).map(([l,v])=>`<div class="li"><span>${l}</span><span class="num">${esc(v)}</span></div>`).join('')}`:''}
+      ${E0?`<p class="sm" style="margin-top:10px">Desde o primeiro exame (${fmtD(F.d)}/${F.d.slice(2,4)}): <b>${E0.tag.toLowerCase()}</b>, gordura ${E0.dF>0?'+':''}${fmtv(E0.dF,1)} kg, massa magra ${E0.dL>0?'+':''}${fmtv(E0.dL,1)} kg.</p>`:''}`}
+  else eff=`<div style="border-left:4px solid var(--bl);padding:4px 0 4px 12px;margin:14px 0"><b>Este é o seu ponto de partida.</b><p style="margin:4px 0">A efetividade aparece a partir do próximo exame: o app separa quanto do peso que mudou foi gordura e quanto foi músculo, e cruza com o que você comeu, treinou e dormiu no período. Refaça em 4–6 semanas, nas mesmas condições (manhã, jejum, bexiga vazia, sem treinar antes).</p></div>`;
+  const ser=k=>{const v=A.map(x=>x[k]).filter(x=>x!=null);if(v.length<2)return '';const mn=Math.min(...v),mx=Math.max(...v),f=IBF.find(x=>x[0]===k);
+    return `<div style="margin:8px 0"><div class="row sp sm"><span>${f[1]}</span><span class="num">${fmtv(v[0],f[3])} → ${fmtv(v.at(-1),f[3])} ${f[2]}</span></div><div style="display:flex;align-items:flex-end;gap:4px;height:44px">${A.map(x=>x[k]==null?'':`<div title="${fmtD(x.d)}" style="flex:1;max-width:40px;border-radius:4px 4px 0 0;background:var(--co);opacity:.85;height:${8+((x[k]-mn)/((mx-mn)||1))*36}px"></div>`).join('')}</div></div>`};
+  return `<div class="card">${head}<p class="sm" style="margin:6px 0 10px">Último: ${fmtD(L.d)}/${L.d.slice(2,4)}${L.h?' '+L.h:''} · ${A.length} exame${A.length>1?'s':''}${P?' · diferenças contra o anterior':''}</p>
+   <div class="g2">${['pgc','mg','mme','visc','peso','imc','tmb','score'].map(tile).join('')}</div>${eff}
+   ${toLose>.5?`<div class="li"><span>Meta de gordura corporal</span><span class="num"><input data-f="pgcAlvo" inputmode="decimal" value="${tgt}" style="width:60px;min-height:34px;padding:4px 6px;text-align:center"> %</span></div><p class="sm">Mantendo a massa magra atual (${fmtv(lean,1)} kg), ${fmtv(tgt,0)}% de gordura dá cerca de <b>${fmtv(tW,1)} kg</b>, ou seja, uns <b>${fmtv(toLose,1)} kg de gordura</b> a perder. Num ritmo saudável (0,4–0,7 kg de gordura por semana), algo entre ${r0(toLose/.7)} e ${r0(toLose/.4)} semanas.</p>`:''}
+   ${A.length>=2?`<h2 style="font-size:16px;margin:14px 0 4px">Evolução</h2>${['pgc','mg','mme','visc'].map(ser).join('')}`:''}
+   ${L.tmb?`<label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:10px"><input type="checkbox" data-f="ibtmb" style="width:20px;min-height:20px" ${S.prof.ibTMB!==false?'checked':''}> Usar o metabolismo basal do InBody (${r0(L.tmb)} kcal) nas metas, no lugar da fórmula</label>`:''}
+   <details style="margin-top:10px"><summary class="sm" style="cursor:pointer">Todos os exames</summary>${A.slice().reverse().map(x=>`<div class="li"><span class="num">${fmtD(x.d)}/${x.d.slice(2,4)} · ${fmtv(x.peso,1)} kg · ${fmtv(x.pgc,1)}% · MME ${fmtv(x.mme,1)}</span><button class="x" data-act="ibdel" data-id="${esc(x.id)}">✕</button></div>`).join('')}</details>
+   <p class="sm">Faixas de referência gerais para adultos; bioimpedância varia com hidratação, refeição e horário. Use pra ver tendência, não diagnóstico.</p></div>`}
+function ibManual(){open(`<h2>Registrar exame de bioimpedância</h2><label>Data</label><input type="date" id="ibm_d" value="${dk()}"><div class="g2">${IBF.map(([k,l,u])=>`<div><label>${l}${u?' ('+u+')':''}</label><input id="ibm_${k}" inputmode="decimal"></div>`).join('')}</div><div class="row" style="margin-top:12px"><button class="co" data-act="ibadd2">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`)}
+
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
-  return `<h1>Corpo</h1>
+  return `<h1>Corpo</h1>${inbodyCard()}
   <div class="card"><div class="row sp"><h2 style="margin:0">Peso</h2><button class="sm2" data-act="addw">+ Registrar</button></div>
    ${tr.length?`<div class="row" style="margin:10px 0;gap:18px"><div><div class="sm">Tendência</div><div class="big num" style="font-size:30px">${r1(a.t)} kg</div></div><div><div class="sm">Última pesagem</div><div class="num" style="font-size:20px;font-weight:700">${r1(a.kg)} kg</div></div>${b&&b!==a?`<div><div class="sm">Tendência 7 dias</div><div class="num" style="font-size:20px;font-weight:700">${a.t-b.t>0?'+':''}${r1(a.t-b.t)} kg</div></div>`:''}</div>
    <div class="fig"><svg id="wch"></svg></div><p class="sm">Pontos: pesagens. Linha: média móvel exponencial, que amortece variações de retenção de líquido. Mudança real se vê em semanas, não em dias.</p>
@@ -1083,7 +1134,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,pgq:()=>{$('#pg').value=b.dataset.v;$('#pg').dispatchEvent(new Event('input'))},addprod:()=>productSheet(b.dataset.m||''),pdsave:()=>pdSave(b.dataset.m),
+   close,loadprog:loadProg,ibadd:ibManual,
+   ibadd2:()=>{const o={id:'ibm'+uid(),d:$('#ibm_d').value||dk(),h:'',src:'manual'};for(const [k] of IBF){const v=parseFloat(String($('#ibm_'+k).value).replace(',','.'));if(isFinite(v))o[k]=v}if(!o.peso)return toast('Informe ao menos o peso');if(o.mg!=null&&o.pgc==null)o.pgc=o.mg/o.peso*100;if(o.pgc!=null&&o.mg==null)o.mg=o.peso*o.pgc/100;ibAdd([o]);close();render();toast('Exame salvo')},
+   ibdel:()=>{S.inbody=(S.inbody||[]).filter(x=>x.id!==b.dataset.id);save();render()},pgq:()=>{$('#pg').value=b.dataset.v;$('#pg').dispatchEvent(new Event('input'))},addprod:()=>productSheet(b.dataset.m||''),pdsave:()=>pdSave(b.dataset.m),
    barcode:()=>barcodeSheet(b.dataset.m||autoMeal()),bcgo:()=>barcodeFind($('#bc_n').value,b.dataset.m),
    profnew:()=>open(`<h2>Novo perfil</h2><label>Nome</label><input id="pf_n" placeholder="Ex.: Mãe" maxlength="30"><p class="sm">O app abre no perfil novo, vazio. Peça pra pessoa ativar o próprio bloqueio em Perfil → Segurança.</p><div class="row"><button class="co" data-act="profnew2">Criar e entrar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    profnew2:()=>{const n=$('#pf_n').value.trim();if(!n)return toast('Dê um nome');const id='p'+uid();setProfList([...profList(),{id,n:n.slice(0,30)}]);switchProfile(id)},
@@ -1204,6 +1257,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
 function fichaSheet(f){open(`<h2>${f?'Editar ficha':'Nova ficha'}</h2><label>Nome</label><input id="fi_n" value="${esc(f?.name||'')}" placeholder="Treino A – Peito e tríceps"><label>Exercícios, um por linha: nome; séries; repetições</label><textarea id="fi_e" placeholder="Supino reto; 4; 6-8&#10;Supino inclinado halteres; 3; 8-10&#10;Tríceps corda; 3; 10-12">${esc(f?f.ex.map(e=>e.n+'; '+e.sets+'; '+e.reps).join('\n'):'')}</textarea><div class="row" style="margin-top:12px"><button class="co" data-act="saveficha" data-id="${f?f.id:''}">Salvar</button>${f?`<button class="ghost" data-act="delficha" data-id="${f.id}">Excluir</button>`:''}<button class="ghost" data-act="close">Cancelar</button></div>`)}
 function lastSets(n){for(let i=S.sessions.length-1;i>=0;i--){const e=S.sessions[i].ex.find(x=>x.n===n);if(e)return e.sets}return []}
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='ib_f'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const L=parseInBodyCSV(fr.result);if(!L.length)return toast('Não reconheci o arquivo do InBody');const n=ibAdd(L);render();toast(n?`${n} exame(s) importado(s)`:'Exames já estavam no app (atualizados)')};fr.readAsText(t.files[0]);return}
+  if(t.dataset.f==='pgcAlvo'){const v=parseFloat(t.value.replace(',','.'));if(v>=5&&v<=40){S.prof.pgcAlvo=v;save();render()}return}
+  if(t.dataset.f==='ibtmb'){S.prof.ibTMB=t.checked;save();render();toast(t.checked?'Metas usando o metabolismo do InBody':'Metas usando a fórmula');return}
   if(t.id==='pd_img'&&t.files[0]){pdRead(t.files[0]);return}
   if(t.id==='bc_f'&&t.files[0]){const st=$('#bc_s');if(st)st.textContent='Lendo o código…';decodeBarcode(t.files[0]).then(c=>{if(c){$('#bc_n').value=c;barcodeFind(c,t.dataset.m)}else if(st)st.textContent='Não consegui ler. Tente mais perto, com luz, ou digite os números.'}).catch(()=>{if(st)st.textContent='Leitor indisponível agora; digite os números.'});return}
   if(t.id==='imp'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o||typeof o!=='object'||!o.prof)throw 0;const fotos=o.__fotos;delete o.__fotos;if(fotos)restorePhotos(fotos).then(n=>n&&toast(n+' foto(s) restaurada(s)'));const key=S.cfg?.key;S=Object.assign(def(),o);if(key)S.cfg={...(S.cfg||{}),key};save();setupAI();render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}};fr.readAsText(t.files[0]);return}
