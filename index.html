@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-08-b';
+const APPVER='2026-12-08-c';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -236,7 +236,12 @@ function targets(){const p=S.prof,w=+p.peso||lastW(),h=+p.alt,a=+p.idade;
   const R={refNote,tmb,get,kcal,P,F,C,fb:14*kcal/1000,water:35*w,imc:w/((h/100)**2),w,custom:false};
   // metas definidas por profissional (nutricionista) substituem as calculadas
   const cu=p.cust;if(cu&&cu.on){for(const [k,f] of [['kcal','kcal'],['P','P'],['C','C'],['F','F'],['fb','fb'],['water','water']]){const v=+cu[k];if(v>0)R[f]=v}
-    if(+cu.kcal>0&&!(+cu.C>0))R.C=Math.max(0,(R.kcal-R.P*4-R.F*9)/4);R.custom=true;R.refNote=''}
+    const h=k=>+cu[k]>0,n=['kcal','P','C','F'].filter(h).length;
+    if(n>=3||(n===2&&h('kcal'))){if(!h('kcal'))R.kcal=R.P*4+R.C*4+R.F*9;
+      else if(!h('C'))R.C=Math.max(0,(R.kcal-R.P*4-R.F*9)/4);
+      else if(!h('F'))R.F=Math.max(0,(R.kcal-R.P*4-R.C*4)/9);
+      else if(!h('P'))R.P=Math.max(0,(R.kcal-R.C*4-R.F*9)/4)}
+    R.custom=true;R.refNote=''}
   return R}
 function lastW(){const a=S.weights;return a.length?a[a.length-1].kg:0}
 function totals(k){const t={k:0,p:0,c:0,f:0,fb:0},m=day(k).meals;for(const key in m)for(const it of m[key]){t.k+=it.k;t.p+=it.p;t.c+=it.c;t.f+=it.f;t.fb+=it.fb}return t}
@@ -1207,7 +1212,7 @@ function custSheet(){const cu=S.prof.cust||{},T=targets()||{};const f=(k,l,u,ph)
   <label class="row" style="color:var(--ink);gap:8px;flex-wrap:nowrap;margin-top:12px"><input type="checkbox" id="cg_on" style="width:20px;min-height:20px" ${cu.on!==false?'checked':''}> Usar estas metas no app</label>
   <p class="sm" id="cg_chk"></p>
   <div class="row" style="margin-top:10px"><button class="co" data-act="custsave">Salvar</button>${cu.on?'<button class="ghost" data-act="custoff">Voltar pro cálculo</button>':''}<button class="ghost" data-act="close">Cancelar</button></div>`)}
-function custCheck(){const el=$('#cg_chk');if(!el)return;const g=k=>parseFloat(String($('#cg_'+k).value).replace(',','.'))||0,k=g('kcal'),m=g('P')*4+g('C')*4+g('F')*9;el.textContent=k&&g('P')&&g('C')&&g('F')?`Os macros somam ${r0(m)} kcal${Math.abs(m-k)>k*.08?` (a meta é ${r0(k)}; diferença de ${r0(m-k)} kcal, normal se a nutri arredondou)`:', bate com a meta'}.`:''}
+function custCheck(){const el=$('#cg_chk');if(!el)return;const g=k=>parseFloat(String($('#cg_'+k).value).replace(',','.'))||0,k=g('kcal'),m=g('P')*4+g('C')*4+g('F')*9;const vz=[k,g('P'),g('C'),g('F')],nm=['Calorias','Proteína','Carboidrato','Gordura'],miss=vz.map((v,i)=>v?null:i).filter(x=>x!=null);if(miss.length===1){const i=miss[0],P=g('P'),C=g('C'),F=g('F'),c=i===0?P*4+C*4+F*9:i===1?(k-C*4-F*9)/4:i===2?(k-P*4-F*9)/4:(k-P*4-C*4)/9;el.textContent=`${nm[i]} calculado: ${r0(Math.max(0,c))} ${i===0?'kcal':'g'}`;return}el.textContent=k&&g('P')&&g('C')&&g('F')?`Os macros somam ${r0(m)} kcal${Math.abs(m-k)>k*.08?` (a meta é ${r0(k)}; diferença de ${r0(m-k)} kcal, normal se a nutri arredondou)`:', bate com a meta'}.`:''}
 function vCorpo(){return `<h1>Corpo</h1>${inbodyCard()}`}
 function medSheet(){const s=glpSups()[0];if(!s)return supSheet({n:'Monjaro',tipo:'med',freq:'semanal',glp1:true,ini:dk(),pd:1});const k=dk(),h=supTimes(s)[0]||'00:00',id=s.id+'@'+h,done=!!(day(k).sup||{})[id];
   open(`<div class="row sp"><h2 style="margin:0">${esc(s.n)}</h2><button class="x" data-act="close">✕</button></div><button class="${done?'ghost':'co'}" style="width:100%;margin:12px 0" data-act="medtk" data-id="${esc(id)}" data-s="${s.id}">${done?'✓ Aplicação de hoje marcada (desfazer)':'Marcar aplicação de hoje'}</button>${treatCard().replace(/^<div class="card"[^>]*><h2>[^<]*<\/h2>/,'<div>')}<button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar tratamento</button>`)}
