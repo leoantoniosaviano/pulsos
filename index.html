@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-07-e';
+const APPVER='2026-12-07-f';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -237,7 +237,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
    <div class="row">${cups().map(c=>`<button class="bl sm2" data-act="drink" data-k="agua" data-v="${c.ml}">${esc(c.n)} ${c.ml}</button>`).join('')}<button class="ghost sm2" data-act="drinkother">Outra</button></div></div>
   <div class="g2"><button class="card" data-act="gorot" data-v="sono" style="text-align:left;color:var(--ink);font-weight:400;height:auto;display:block"><div class="sm">Sono</div><b class="num" style="font-size:22px">${slp?fmtDur(sleepDur(slp)):'registrar'}</b>${slp?`<div class="sm">qualidade ${esc(slp.q)}/5</div>`:''}</button>
    <button class="card" data-act="gotreino" style="text-align:left;color:var(--ink);font-weight:400;height:auto;display:block"><div class="sm">Treino hoje</div><b style="font-size:18px">${tlx?{sim:'Treinou',nao:'Faltou',descanso:'Descanso'}[tlx.went]||'Esporte':'registrar'}</b>${tlx?.what?`<div class="sm">${esc(tlx.what)}</div>`:''}</button></div>
-  ${sdue?`<button class="card" data-act="gorot" data-v="sup" style="width:100%;text-align:left;color:var(--ink);font-weight:400;height:auto;display:block"><b>${sdue} ${sdue>1?'doses pendentes':'dose pendente'}</b> <span class="sm">de suplementos/medicamentos hoje</span></button>`:''}
+  ${sdue?`<button class="card" data-tab="corpo" style="width:100%;text-align:left;color:var(--ink);font-weight:400;height:auto;display:block"><b>${sdue} ${sdue>1?'doses pendentes':'dose pendente'}</b> <span class="sm">de suplementos/medicamentos hoje</span></button>`:''}
   <div class="g2"><div class="card"><div class="sm">Peso (tendência)</div><div class="big num" style="font-size:28px">${S.weights.length?r1(trend().at(-1).t)+' kg':'—'}</div></div>
    <div class="card"><div class="sm">Passos${OD()[k]?.steps!=null?' (Oura)':''}</div>${OD()[k]?.steps!=null?`<div class="big num" style="font-size:28px">${OD()[k].steps.toLocaleString('pt-BR')}</div>`:`<input inputmode="numeric" data-f="steps" value="${esc(d.steps)}" placeholder="manual">`}</div></div>
   ${recCard(k)}${ouraCard(k)}
@@ -638,7 +638,7 @@ function vAssoc(){const ks=Object.keys(S.days).sort().slice(-60),rows=[];
   for(const [l,f] of facs)for(const [ml,mf] of [['qualidade do sono da noite seguinte',sq],['energia no dia',en]]){const a=[],b=[];for(const k of ks){const v=mf(k);if(v==null)continue;(f(k)?a:b).push(v)}
     if(a.length>=4&&b.length>=4){const ma=a.reduce((x,y)=>x+y,0)/a.length,mb=b.reduce((x,y)=>x+y,0)/b.length;if(Math.abs(ma-mb)>=.4)rows.push(`<div class="li"><span>${esc(l)} → ${ml}</span><span class="num">${r1(ma)} vs ${r1(mb)}</span></div>`)}}
   return `<div class="card"><h2>Possíveis associações</h2>${rows.length?rows.join(''):'<p class="mute">Ainda poucos dados. Com umas duas semanas de registros de hábitos, sono e humor, aparecem aqui as diferenças que chamam atenção.</p>'}<p class="sm">Compara a média (1–5) nos dias com e sem cada fator, mostrando só diferenças de 0,4 ponto ou mais com pelo menos 4 dias de cada lado. Associação não prova causa.</p></div>`}
-function vRotina(){const sub=S.rsub||'sono',seg=`<div class="row" style="gap:6px;margin-bottom:12px">${[['rec','Recuperação'],['sono','Sono'],['agua','Água'],['sup','Suplementos'],['hab','Hábitos']].map(([v,l])=>`<button class="${sub===v?'co':'ghost'} sm2" data-act="rsub" data-v="${v}">${l}</button>`).join('')}</div>`;
+function vRotina(){const sub=(S.rsub==='sup'?'':S.rsub)||'sono',seg=`<div class="row" style="gap:6px;margin-bottom:12px">${[['rec','Recuperação'],['sono','Sono'],['agua','Água'],['hab','Hábitos']].map(([v,l])=>`<button class="${sub===v?'co':'ghost'} sm2" data-act="rsub" data-v="${v}">${l}</button>`).join('')}</div>`;
   return '<h1>Rotina</h1>'+seg+({rec:vRecup,sono:vSono,agua:vAgua,sup:vSup,hab:vHab}[sub])()}
 
 // ================= OURA RING (OAuth client-side, sem servidor e sem custo)
@@ -1112,9 +1112,9 @@ function gfxPattern(){const S1=glpSups()[0];if(!S1)return null;const doses=Objec
 function treatCard(){if(!glp1On())return '';const s=glpSups()[0],lt=lastTaken(s),st=glp1Start(),P=gfxPattern(),k=dk();
   const nextIn=s.freq==='semanal'?((+s.wd||0)-wdOf(k)+7)%7:null;
   return `<div class="card" style="border-color:var(--vi)"><h2>Tratamento: ${esc(s.n)}</h2>
-   <div class="li"><span>Última aplicação</span><span class="num">${lt?fmtD(lt):'—'}</span></div>${nextIn!=null?`<div class="li"><span>Próxima</span><span class="num">${nextIn===0?'hoje':nextIn===1?'amanhã':WD[(+s.wd||0)]}</span></div>`:''}${st?`<div class="li"><span>Início</span><span class="num">${fmtD(st)}/${st.slice(2,4)}</span></div>`:''}
+   <div class="li"><span>Última aplicação</span><span class="num">${lt?fmtD(lt):'—'}</span></div>${nextIn!=null?`<div class="li"><span>Próxima</span><span class="num">${nextIn===0?(lt===k?WD[(+s.wd||0)].toLowerCase()+' que vem':'hoje'):nextIn===1?'amanhã':WD[(+s.wd||0)]}</span></div>`:''}${st?`<div class="li"><span>Início</span><span class="num">${fmtD(st)}/${st.slice(2,4)}</span></div>`:''}
    ${weeklyLate(s,k)?'<p style="color:var(--co)">A dose desta semana ainda não foi marcada como aplicada.</p>':''}
-   ${P?`<h2 style="font-size:15px;margin:12px 0 4px">Efeitos por dia após a dose</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="num" style="text-align:center;color:var(--mute)">D${i}</td>`).join('')}</tr>${GFX.filter(([g])=>P[g]).map(([g,l])=>`<tr><td style="padding:3px 6px 3px 0">${l}</td>${P[g].map(a=>{const v=avg(a);return `<td class="num" style="text-align:center;padding:3px;background:${v==null?'transparent':`color-mix(in srgb,var(--co) ${r0((v/3)*80)}%,transparent)`};border-radius:6px">${v==null?'·':c1(v)}</td>`}).join('')}</tr>`).join('')}</table></div><p class="sm">D0 = dia da aplicação. Média de 0 a 3.</p>`:'<p class="sm">Registre os efeitos em Rotina → Hábitos e marque as aplicações aqui; o padrão aparece depois de algumas semanas.</p>'}
+   ${P?`<h2 style="font-size:15px;margin:12px 0 4px">Efeitos por dia após a dose</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="num" style="text-align:center;color:var(--mute)">D${i}</td>`).join('')}</tr>${GFX.filter(([g])=>P[g]).map(([g,l])=>`<tr><td style="padding:3px 6px 3px 0">${l}</td>${P[g].map(a=>{const v=avg(a);return `<td class="num" style="text-align:center;padding:3px;background:${v==null?'transparent':`color-mix(in srgb,var(--co) ${r0((v/3)*80)}%,transparent)`};border-radius:6px">${v==null?'·':c1(v)}</td>`}).join('')}</tr>`).join('')}</table></div><p class="sm">D0 = dia da aplicação. Média de 0 a 3.</p>`:'<p class="sm">Marque as aplicações aqui e dê nota aos efeitos em Rotina → Hábitos; o padrão aparece depois de algumas semanas.</p>'}
    <p class="sm">Dose e ajustes são com o seu médico. Náusea forte, vômitos frequentes ou dor abdominal intensa: procure atendimento.</p></div>`}
 // alerta de comer pouco (comum com GLP-1): média dos últimos 3 dias completos com registro
 function lowIntake(){const T=targets();if(!T)return null;const ks=[1,2,3,4,5,6].map(i=>addDays(dk(),-i)).filter(k=>totals(k).k>300).slice(0,3);if(ks.length<3)return null;
@@ -1124,9 +1124,16 @@ function treatmentEffect(){const st=glp1Start(),A=S.inbody||[];if(!st||A.length<
    <div class="g3 sm num" style="margin-top:6px"><span>Gordura ${E.dF>0?'+':''}${fmtv(E.dF,1)} kg</span><span>Magra ${E.dL>0?'+':''}${fmtv(E.dL,1)} kg</span><span>${pl!=null?`${r0(pl*100)}% foi gordura`:''}</span></div>
    ${pl!=null?`<p class="sm" style="margin:6px 0 0;color:${pl>=.75?'var(--gr)':pl>=.6?'var(--am)':'var(--co)'}">${pl>=.75?'Ótimo: o peso que saiu foi principalmente gordura.':pl>=.6?'Razoável. Mais proteína e treino de força ajudam a segurar o músculo.':'Está saindo muita massa magra. Priorize proteína e treino de força e comente com o médico.'}</p>`:''}</div>`}
 
+// tratamento e exames ficam na aba Corpo (a aba Suplementos saiu)
+function treatPanel(){const s=glpSups()[0];
+  if(!s)return `<div class="card"><div class="row sp"><h2 style="margin:0">Tratamento</h2><button class="sm2" data-act="trsetup">Configurar</button></div><p class="sm" style="margin:6px 0 0">Cadastre o Monjaro (ou outro remédio de uso contínuo) pra marcar as aplicações e ver os efeitos e a efetividade.</p></div>${labDetails()}`;
+  const k=dk(),tk=day(k).sup||{},h=supTimes(s)[0]||'00:00',id=s.id+'@'+h,done=!!tk[id];
+  return treatCard().replace('<h2>Tratamento: ','<div class="row sp"><h2 style="margin:0">Tratamento: ').replace(/<\/h2>/,`</h2><button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar</button></div>`)
+    .replace('<div class="li"><span>Última aplicação</span>',`<button class="${done?'ghost':'co'}" style="width:100%;margin:10px 0" data-act="suptk" data-id="${esc(id)}" data-s="${s.id}">${done?'✓ Aplicação de hoje marcada (desfazer)':'Marcar aplicação de hoje'}</button><div class="li"><span>Última aplicação</span>`)+labDetails()}
+function labDetails(){return `<div class="card"><details><summary style="cursor:pointer;font-weight:700">Exames laboratoriais</summary><div style="margin-top:8px"><button class="sm2" data-act="addex">+ Resultado</button>${examList()}</div></details></div>`}
 function vCorpo(){const tr=trend(),a=tr.at(-1),b=tr.find(x=>x.d>=addDays(dk(),-7));
   const last=S.measures.at(-1);
-  return `<h1>Corpo</h1>${inbodyCard()}
+  return `<h1>Corpo</h1>${inbodyCard()}${treatPanel()}
   <div class="card"><div class="row sp"><h2 style="margin:0">Peso</h2><button class="sm2" data-act="addw">+ Registrar</button></div>
    ${tr.length?`<div class="row" style="margin:10px 0;gap:18px"><div><div class="sm">Tendência</div><div class="big num" style="font-size:30px">${r1(a.t)} kg</div></div><div><div class="sm">Última pesagem</div><div class="num" style="font-size:20px;font-weight:700">${r1(a.kg)} kg</div></div>${b&&b!==a?`<div><div class="sm">Tendência 7 dias</div><div class="num" style="font-size:20px;font-weight:700">${a.t-b.t>0?'+':''}${r1(a.t-b.t)} kg</div></div>`:''}</div>
    <div class="fig"><svg id="wch"></svg></div><p class="sm">Pontos: pesagens. Linha: média móvel exponencial, que amortece variações de retenção de líquido. Mudança real se vê em semanas, não em dias.</p>
@@ -1173,7 +1180,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
   if(b.dataset.tab){tab=b.dataset.tab;close();render();scrollTo(0,0);return}
   const a=b.dataset.act,k=S.viewDay||dk(),D=day(k);
   const acts={
-   close,loadprog:loadProg,setobj:()=>{S.prof.obj=b.dataset.v;save();close();render();toast('Objetivo: emagrecimento')},
+   close,loadprog:loadProg,trsetup:()=>supSheet({n:'Monjaro',tipo:'med',freq:'semanal',glp1:true,ini:dk(),pd:1}),setobj:()=>{S.prof.obj=b.dataset.v;save();close();render();toast('Objetivo: emagrecimento')},
    gfx:()=>{const d=day(dk());(d.gfx||(d.gfx={}))[b.dataset.k]=+b.dataset.v;save();render()},ibadd:ibManual,
    ibadd2:()=>{const o={id:'ibm'+uid(),d:$('#ibm_d').value||dk(),h:'',src:'manual'};for(const [k] of IBF){const v=parseFloat(String($('#ibm_'+k).value).replace(',','.'));if(isFinite(v))o[k]=v}if(!o.peso)return toast('Informe ao menos o peso');if(o.mg!=null&&o.pgc==null)o.pgc=o.mg/o.peso*100;if(o.pgc!=null&&o.mg==null)o.mg=o.peso*o.pgc/100;ibAdd([o]);close();render();toast('Exame salvo')},
    ibdel:()=>{S.inbody=(S.inbody||[]).filter(x=>x.id!==b.dataset.id);save();render()},pgq:()=>{$('#pg').value=b.dataset.v;$('#pg').dispatchEvent(new Event('input'))},addprod:()=>productSheet(b.dataset.m||''),pdsave:()=>pdSave(b.dataset.m),
