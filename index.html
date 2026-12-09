@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-09-h';
+const APPVER='2026-12-09-i';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -270,7 +270,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   const o=OD()[k]||{},sl=sleepOf(k),slm=sl?sleepDur(sl):null,gS=(S.sleepGoal||8)*60,WG=waterGoal(k).g,rc=recovery(k),rest=T.kcal-t.k,tef=r0(t.k*.1),tcal=o.acal!=null?T.tmb+(+o.acal||0)+tef:(o.tcal||null),tlx=tl(k),nf=nextFicha();
   // alertas que importam
   const al=[];if(glp1On()){const li=lowIntake();if(li&&li.lowK)al.push(['bad',`Comendo pouco nos últimos 3 dias (média ${r0(li.kc)} kcal)`]);for(const s of glpSups()){if(weeklyLate(s,k))al.push(['bad',`Dose de ${s.n} não marcada`]);else if(isDueDay(s,k)&&!Object.keys(d.sup||{}).some(x=>x.startsWith(s.id+'@')&&d.sup[x]))al.push(['mid',`Hoje é dia de ${s.n}`])}}
-  const aj=S.prof.adjSeen!==weekKey()?adjSug():null,pt=T?proteinTip(k,T,t):'',stk=streaks(T),ws=weekSummary();if(pt)al.push(['mid',pt]);
+  const aj=S.prof.adjSeen!==weekKey()?adjSug():null,pt=T?proteinTip(k,T,t):'',ws=weekSummary();if(pt)al.push(['mid',pt]);
   if(slm!=null&&slm<gS-150)al.push(['mid',`Dormiu ${fmtDur(slm)}: pegue leve hoje`]);
   const sup=(S.sups||[]).filter(s=>!s.glp1).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(i=>!(d.sup||{})[i]).length;if(sup)al.push(['mid',`${sup} dose(s) pendente(s)`]);
   // escala da barra de calorias
@@ -307,7 +307,6 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   </div>
   <div class="qa"><button data-act="drink" data-k="agua" data-v="${cups()[0].ml}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg>+${cups()[0].ml} ml</button><button data-act="gotreino"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>Treino</button><button data-act="addw"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14l-2-12H7zM9 8a3 3 0 016 0"/></svg>Peso</button><button data-act="gorot" data-v="hab"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>Hábitos</button></div>
   ${rc.lvl?`<div class="card" style="border-left:5px solid ${rc.col};padding:14px 16px"><div class="row sp" style="flex-wrap:nowrap"><div><div class="sm">Treino recomendado hoje</div><b style="font-size:20px;color:${rc.col}">${rc.lvl}</b></div>${nf&&tlx?.went!=='sim'?`<button class="sm2" data-act="start" data-id="${nf.id}" style="flex:none">Iniciar ${esc(nf.name.split('·')[0].trim())}</button>`:''}</div><p style="margin:6px 0 0;font-size:15px">${esc(rc.txt)}</p><details style="margin-top:6px"><summary class="sm" style="cursor:pointer">Por quê</summary>${rc.F.map(([v,x])=>`<div class="sm">${v>0?'▲':v<0?'▼':'•'} ${esc(x)}</div>`).join('')}</details></div>`:''}
-  ${stk.length?`<div class="row" style="gap:6px;margin:-4px 0 12px">${stk.map(([l,n])=>`<span class="pill" style="background:color-mix(in srgb,var(--am) 20%,var(--card));color:var(--ink)">🔥 ${l}: ${n} dias</span>`).join('')}</div>`:''}
   <div class="tiles">
    ${tile({l:'Sono',v:slm!=null?fmtDur(slm):'—',s:sl?`${o.ss!=null?'nota '+o.ss+' · ':''}meta ${fmtDur(gS)}`:'toque pra registrar',bar:slm!=null?slm/gS:null,st:slm==null?'none':slm>=gS-30?'good':slm>=gS-90?'mid':'bad',act:'data-act="gorot" data-v="sono"'})}
    ${tile({l:'Prontidão',v:o.rd??'—',s:o.sl?.hrv!=null?`HRV ${r0(o.sl.hrv)} ms · FC ${o.sl.rhr??'—'}`:'conecte o Oura no Perfil',bar:o.rd!=null?o.rd/100:null,st:o.rd==null?'none':o.rd>=85?'good':o.rd>=70?'mid':'bad',badge:o.rd!=null?(o.rd>=85?'ótima':o.rd>=70?'boa':'baixa'):'',act:'data-act="gorot" data-v="rec"'})}
