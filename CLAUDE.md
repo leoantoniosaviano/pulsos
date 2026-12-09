@@ -52,8 +52,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 
 - `targets()` calcula as metas.
 - Metas personalizadas ficam em `S.prof.cust` e são usadas quando `on` está ligado. Se um de kcal, P, C ou G ficar em branco e os outros três estiverem preenchidos, o app calcula o que falta. Fora desse caso, o campo vazio usa o cálculo do app.
-- As metas atuais dele são 1.800 kcal, 160 g de proteína e 50 g de gordura; o carbo é calculado (≈193 g).
-- `T.tmb` vem do InBody mais recente: 1.627 kcal.
+- `T.tmb` vem do InBody mais recente.
 
 ### Gasto ao vivo
 
@@ -109,8 +108,45 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 - **Removidos de propósito:**
   - a aba Suplementos;
   - humor e energia;
-  - tudo de acompanhamento de remédio/Monjaro, que ele faz com o médico. O código GLP-1 continua no arquivo, mas desligado (`glp1On=()=>false`, `treatPanel` retorna `''`). Não reative.
+  - tudo de acompanhamento de remédio, que ele prefere fazer fora do app. O código GLP-1 continua no arquivo, mas desligado (`glp1On=()=>false`, `treatPanel` retorna `''`). Não reative.
 - Apple Health e app nativo ficaram para depois.
 - Treino prioriza superiores, principalmente peito e bíceps. A aba de treino tem um diário: se foi, o que fez, se seguiu o plano e outros esportes.
 - Os quadros do Início levam à seção correspondente. O quadro de Água tem o botão "−último copo".
 - Ele prefere mudanças pequenas e diretas, publicadas na hora.
+
+## Como trabalhar com ele (leia antes de tudo)
+- Ele manda pedidos curtos pelo celular, às vezes com print ou gravação de tela. Entenda pelo contexto deste arquivo e resolva sem perguntar, salvo quando for impossível adivinhar.
+- Sempre faça o ciclo completo sem pedir nada a ele: editar → subir `APPVER` e `pulso-vNN` → checar a sintaxe → commit → push. Se der, publique direto na `main`. Se só der pra abrir PR, diga em uma linha: "toque em Merge pra publicar".
+- A resposta final deve ser curta, em português, dizendo o que mudou e onde ver no app. Avise que, se não aparecer, é só fechar o app por completo e abrir de novo.
+- Nunca peça segredos no chat.
+- Este repo é **público**: não escreva aqui dados pessoais ou de saúde dele (peso, exames, condições). Os dados dele ficam só no aparelho.
+- Ao terminar algo relevante, atualize a seção Histórico.
+
+## Histórico (em ordem)
+1. App base:
+   - TACO;
+   - refeição por texto com peso;
+   - dieta;
+   - treino com fichas e diário;
+   - rotina;
+   - relatórios;
+   - assistente local;
+   - IA opcional.
+2. GitHub Pages + Worker Cloudflare para o Oura, com OAuth e refresh automáticos.
+3. Perfis separados (ele e a mãe), auto-update por `APPVER`, bloqueio com Face ID e PIN.
+4. OCR de rótulo, código de barras e produtos próprios com unidade (ex.: scoop).
+5. Aba Corpo com InBody (CSV) e efetividade entre exames.
+6. Início redesenhado: cartão de calorias, anéis de macros e quadros clicáveis.
+7. Metas da nutri, com o campo em branco calculado.
+8. Bebidas em ml, ~90 alimentos novos e foto do prato via Gemini.
+9. Gasto ao vivo: basal + ativas do Oura + 10% do consumido, com sync a cada 10 min.
+10. Removidos: Suplementos, humor/energia e acompanhamento de remédio.
+11. Água com desfazer e botão −último copo. Face ID sem pedir duas vezes.
+
+## Pendências
+- Do lado dele:
+  - trocar o Client Secret do Oura e atualizar no Cloudflare;
+  - pôr a chave do Gemini no Perfil pra usar a foto do prato.
+- Ideias oferecidas e ainda sem resposta dele:
+  - cardápio com substituições, a partir de um plano alimentar de referência;
+  - alerta geral de "comendo pouco".
