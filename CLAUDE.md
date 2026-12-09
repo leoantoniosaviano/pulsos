@@ -58,7 +58,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 
 - Fórmula no Início: **gasto = `T.tmb` (InBody) + calorias ativas do Oura (`o.acal`) + 10% das kcal consumidas no dia**.
 - O `total_calories` do Oura é ignorado de propósito: ele acha superestimado.
-- O Oura sincroniza ao abrir o app, ao voltar pra ele e a cada 10 min (`ouraLive`, `ouraSync(2,1)` em modo silencioso).
+- O Oura sincroniza ao abrir o app, ao voltar pra ele e a cada 3 min (`ouraLive`, `ouraSync(2,1)` em modo silencioso).
 - A API do Oura atrasa horas em relação ao app do Oura. Isso é normal.
 
 ### Oura (OAuth)
@@ -143,6 +143,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 10. Removidos: Suplementos, humor/energia e acompanhamento de remédio.
 11. Água com desfazer e botão −último copo. Face ID sem pedir duas vezes.
 12. Velocidade: abre pelo cache na hora (atualiza em 2º plano), fonte sem travar a abertura, Oura com timeout, sync rápido ao abrir, erros silenciosos no sync automático e refresh token preservado.
+13. Oura "ao vivo": sync a cada 3 min com o app aberto e ao voltar (após 1 min), FC mais recente (heartrate, últimas 6 h) e botão ↻ no card do Oura.
 
 ## Pendências
 - Do lado dele:

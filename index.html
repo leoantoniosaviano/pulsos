@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-09-a';
+const APPVER='2026-12-09-b';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -770,6 +770,7 @@ async function ouraSync(days,quiet){if(ouraBusy)return;let T0=null;try{T0=await 
   const end=addDays(dk(),1),start=addDays(dk(),-(days||(S.oura?.last?10:45)));const q={start_date:start,end_date:end};
   const d={...OD()},g=k=>d[k]||(d[k]={});
   try{const [rd,ds,da,sl,sp,stx,wo]=await Promise.all([oget('daily_readiness',q,T0),oget('daily_sleep',q,T0),oget('daily_activity',q,T0),oget('sleep',q,T0),oget('daily_spo2',q,T0).catch(()=>[]),oget('daily_stress',q,T0).catch(()=>[]),oget('workout',q,T0).catch(()=>[])]);
+    try{const hr=await oget('heartrate',{start_datetime:new Date(Date.now()-6*36e5).toISOString(),end_datetime:new Date().toISOString()},T0);const L=hr.filter(x=>x.bpm).at(-1);if(L){const o=g(dk());o.hr={bpm:L.bpm,t:L.timestamp,src:L.source||''}}}catch(e){}
     rd.forEach(x=>{const o=g(x.day);o.rd=x.score;o.tdev=x.temperature_deviation});
     ds.forEach(x=>{g(x.day).ss=x.score});
     da.forEach(x=>{const o=g(x.day);o.as=x.score;o.steps=x.steps;o.acal=x.active_calories;o.tcal=x.total_calories});
@@ -804,8 +805,9 @@ function recCard(k){const R=recovery(k);if(!R.lvl&&!OD()[k])return '';
   return `<div class="card"><div class="sm">Recomendação de treino hoje</div><b style="font-size:22px;color:${R.col||'var(--ink)'}">${R.lvl||'Sem dados suficientes'}</b><p style="margin:4px 0 8px">${esc(R.txt)}</p>${R.F.map(([v,t])=>`<div class="sm">${v>0?'▲':v<0?'▼':'•'} ${esc(t)}</div>`).join('')}<p class="sm">Combina vários sinais, não uma nota só. Se estiver com dor ou se sentindo mal, isso vale mais que os números.</p></div>`}
 function ouraCard(k){const o=OD()[k];if(!o)return '';const sl=o.sl||{};const t=totals(k);
   const cell=(l,v,u='')=>`<div><div class="sm">${l}</div><b class="num" style="font-size:20px">${v??'—'}</b>${v!=null&&u?`<span class="sm"> ${u}</span>`:''}</div>`;
-  return `<div class="card"><div class="row sp"><h2 style="margin:0">Oura</h2><span class="sm">${S.oura?.last?'sinc. '+new Date(S.oura.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</span></div>
+  return `<div class="card"><div class="row sp"><h2 style="margin:0">Oura</h2><span class="sm">${ouraBusy?'sincronizando…':S.oura?.last?'sinc. '+new Date(S.oura.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''} <button class="ghost sm2" data-act="osyncq" style="min-height:30px;padding:0 10px">↻</button></span></div>
    <div class="g3" style="margin-top:8px">${cell('Prontidão',o.rd)}${cell('Sono',o.ss)}${cell('Atividade',o.as)}${cell('HRV',sl.hrv!=null?r0(sl.hrv):null,'ms')}${cell('FC repouso',sl.rhr,'bpm')}${cell('Passos',o.steps!=null?o.steps.toLocaleString('pt-BR'):null)}</div>
+   ${o.hr?`<div class="li" style="margin-top:8px"><span>FC mais recente</span><b class="num">${o.hr.bpm} bpm <span class="sm">às ${new Date(o.hr.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></b></div>`:''}
    ${o.tcal?`<div class="li" style="margin-top:8px"><span>Gasto total do dia (Oura)</span><b class="num">${r0(o.tcal)} kcal</b></div><div class="li"><span>Calorias ativas</span><span class="num">${r0(o.acal||0)} kcal</span></div><div class="li"><span>Saldo (comido − gasto)</span><b class="num" style="color:${t.k-o.tcal>0?'var(--co)':'var(--gr)'}">${t.k-o.tcal>0?'+':''}${r0(t.k-o.tcal)} kcal</b></div><p class="sm">O gasto do dia ainda sobe até a noite. Pulseiras e anéis erram uns 10–20% nas calorias; olhe a tendência de semanas.</p>`:''}</div>`}
 function vRecup(){const D=OD(),ks=[...Array(30)].map((_,i)=>addDays(dk(),-29+i));
   const ser=(l,f,u,col,lowGood)=>{const v=ks.map(k=>f(D[k]||{})).map(x=>x==null?null:+x),ok=v.filter(x=>x!=null);if(!ok.length)return '';const mn=Math.min(...ok),mx=Math.max(...ok),last=ok.at(-1),b=med(ok);
@@ -854,7 +856,7 @@ async function setupLock(){const p=$('#lk_new').value,p2=$('#lk_new2').value;if(
 function lockSettings(){const L=LK();
   return `<div class="card"><h2>Segurança</h2>${L?`<p style="margin-top:0">Bloqueio ativo${L.cred?' com Face ID e PIN':' com PIN'}. Bloqueia ao abrir e depois de ${L.after||2} min fora do app.</p><div class="row"><button class="ghost sm2" data-act="lockoff">Desativar bloqueio</button><button class="ghost sm2" data-act="locknow">Bloquear agora</button></div>`:`<p class="sm" style="margin-top:0">Protege o app com Face ID e um PIN de reserva. Recomendado, já que ele guarda dados de saúde e o acesso ao Oura.</p><button class="co sm2" data-act="lockset">Ativar bloqueio</button>`}
    <p class="sm">O backup não leva o acesso ao Oura, a chave da IA nem o PIN. A página só consegue se conectar ao Oura, ao seu intermediário e à API da IA; qualquer outro destino é bloqueado.</p></div>`}
-let lastLive=Date.now();function ouraLive(){if(document.hidden||ouraBusy||Date.now()-lastLive<10*60000)return;lastLive=Date.now();getTok().then(t=>{if(t)ouraSync(2,1)}).catch(()=>{})}setInterval(ouraLive,10*60000);
+let lastLive=Date.now();function ouraLive(){if(document.hidden||ouraBusy||Date.now()-lastLive<60000)return;lastLive=Date.now();getTok().then(t=>{if(t)ouraSync(2,1)}).catch(()=>{})}setInterval(ouraLive,3*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){ouraClaim();ouraLive()}
   if(document.hidden){save();if(authBusy||Date.now()<graceUntil)return;hiddenAt=Date.now();if(LK()&&!locked)document.body.classList.add('locked')}
   else{const L=LK();if(authBusy||Date.now()<graceUntil){hiddenAt=0;if(!locked)document.body.classList.remove('locked');return}const lim=Math.max(20000,(L&&L.after!=null?L.after:2)*60000);if(L&&!locked&&hiddenAt&&Date.now()-hiddenAt>lim)lockNow();else if(!locked)document.body.classList.remove('locked');hiddenAt=0}});
@@ -1297,7 +1299,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
      <p class="sm">O iPhone vai pedir pra salvar uma chave de acesso do Pulso: confirme com o Face ID. Se esquecer o PIN, só dá pra entrar apagando os dados do app.</p><div class="row"><button class="co" data-act="lockset2">Ativar</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    lockset2:setupLock,
    lockoff:()=>{setLK(null);render();toast('Bloqueio desativado')},
-   oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim(),proxy:$('#o_px').value.trim()};save();ouraConnect()},osync:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}ouraSync(45)},
+   oconn:()=>{S.oura={...(S.oura||{}),cid:$('#o_cid').value.trim(),proxy:$('#o_px').value.trim()};save();ouraConnect()},osync:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}ouraSync(45)},osyncq:()=>ouraSync(2),
    ooff:async()=>{await ouraRevoke();render();toast('Oura desconectado; os dados já baixados continuam')},
    ocodecopy:()=>{navigator.clipboard.writeText($('#o_code').value).then(()=>toast('Código copiado'),()=>{$('#o_code').select();toast('Selecione e copie')})},
    opaste:()=>{const px=$('#o_px');if(px){S.oura={...(S.oura||{}),proxy:px.value.trim()};save()}const [t,e,r]=$('#o_paste').value.trim().split('|');if(!t||t.length<10)return toast('Código inválido');try{localStorage.setItem(K('pulso_oura'),JSON.stringify({t,exp:+e>0?+e:Date.now()+2592000000,r:r||null}))}catch(x){}save();$('#o_paste').value='';render();toast('Oura conectado');ouraSync(45)},
