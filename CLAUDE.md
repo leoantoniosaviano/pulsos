@@ -145,7 +145,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 12. Velocidade: abre pelo cache na hora (atualiza em 2º plano), fonte sem travar a abertura, Oura com timeout, sync rápido ao abrir, erros silenciosos no sync automático e refresh token preservado.
 13. Oura "ao vivo": sync a cada 3 min com o app aberto e ao voltar (após 1 min), FC mais recente (heartrate, últimas 6 h) e botão ↻ no card do Oura.
 14. Calorias ativas com o horário até onde o Oura já mandou dado (`o.at`, do `met` do daily_activity), no Início e no card do Oura.
-15. Quadro "Gasto até agora" no Início: basal proporcional à hora + ativas do Oura + 10% do comido, com o total do dia embaixo.
+15. Quadro "Gasto de hoje" no Início: basal inteiro + 10% do comido + ativas do Oura, com a soma discriminada. Topo do Início mostra "Oura: última conexão HH:MM · dados até HH:MM" (toque = sincroniza).
 
 ## Pendências
 - Do lado dele:
