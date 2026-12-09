@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-08-g';
+const APPVER='2026-12-08-h';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -875,7 +875,7 @@ function dayBrief(k){const T=targets(),t=totals(k),d=day(k),o=OD()[k]||{},L=[];
   if(o.tcal)L.push([N,`Gasto até agora ${r0(o.tcal)} kcal · saldo ${t.k-o.tcal>0?'+':''}${r0(t.k-o.tcal)}`]);
   const steps=o.steps??(+d.steps||null);if(steps!=null)L.push([steps>=8000?G:steps>=5000?A:R,`Passos ${steps.toLocaleString('pt-BR')}`]);
   const x=tl(k),nf=nextFicha();L.push([x?.went==='sim'?G:N,x?.went==='sim'?`Treinou: ${x.what||'registrado'}`:x?.went==='descanso'?'Dia de descanso':nf?`Treino previsto: ${nf.name}`:'Sem treino registrado']);
-  const due=(S.sups||[]).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length;if(due)L.push([A,`${due} dose${due>1?'s':''} de suplemento/medicamento pendente${due>1?'s':''}`]);
+  const due=(S.sups||[]).filter(s=>!s.glp1).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(id=>!(d.sup||{})[id]).length;if(due)L.push([A,`${due} dose${due>1?'s':''} de suplemento/medicamento pendente${due>1?'s':''}`]);
   if(glp1On()){const i=L.findIndex(x=>/^Proteína/.test(x[1]));if(i>0)L.unshift(L.splice(i,1)[0]);const li=lowIntake();if(li&&li.lowK)L.unshift([R,`Comendo pouco: média de ${r0(li.kc)} kcal nos últimos 3 dias, abaixo do seu metabolismo. Risco de perder músculo`]);else if(li&&li.lowP)L.unshift([R,`Proteína baixa nos últimos 3 dias (média ${r0(li.p)} g)`]);
     for(const s of glpSups()){if(weeklyLate(s,k))L.unshift([R,`Dose semanal de ${s.n} não marcada`]);else if(isDueDay(s,k)&&!Object.keys(d.sup||{}).some(x=>x.startsWith(s.id+'@')&&d.sup[x]))L.unshift([A,`Hoje é dia de ${s.n}`])}}
   if(!L.length)return '';
@@ -1174,7 +1174,7 @@ const isDueDay=(s,k)=>s.freq!=='semanal'||wdOf(k)===(+s.wd||0);
 const dueTimes=(s,k)=>isDueDay(s,k)?supTimes(s):[];
 function lastTaken(s){const ks=Object.keys(S.days).sort().reverse();for(const k of ks){const t=S.days[k].sup||{};if(Object.keys(t).some(x=>x.startsWith(s.id+'@')&&t[x]))return k}return null}
 const glpSups=()=>(S.sups||[]).filter(s=>s.glp1);
-const glp1On=()=>glpSups().length>0;
+const glp1On=()=>false;
 const glp1Start=()=>{const a=glpSups().map(s=>s.ini).filter(Boolean).sort();return a[0]||null};
 function weeklyLate(s,k){if(s.freq!=='semanal')return false;const lt=lastTaken(s);const daysSince=lt?(new Date(k)-new Date(lt))/864e5:99;const dueWd=+s.wd||0,todayWd=wdOf(k);return daysSince>=7&&todayWd!==dueWd&&((todayWd-dueWd+7)%7)<=3}
 const GFX=[['nau','Náusea'],['cons','Intestino preso'],['ref','Refluxo / azia'],['ape','Falta de apetite'],['cans','Cansaço']];
@@ -1200,7 +1200,7 @@ function treatmentEffect(){const st=glp1Start(),A=S.inbody||[];if(!st||A.length<
    ${pl!=null?`<p class="sm" style="margin:6px 0 0;color:${pl>=.75?'var(--gr)':pl>=.6?'var(--am)':'var(--co)'}">${pl>=.75?'Ótimo: o peso que saiu foi principalmente gordura.':pl>=.6?'Razoável. Mais proteína e treino de força ajudam a segurar o músculo.':'Está saindo muita massa magra. Priorize proteína e treino de força e comente com o médico.'}</p>`:''}</div>`}
 
 // tratamento e exames ficam na aba Corpo (a aba Suplementos saiu)
-function treatPanel(){const s=glpSups()[0];
+function treatPanel(){return '';const s=glpSups()[0];
   if(!s)return `<div class="card"><div class="row sp"><h2 style="margin:0">Tratamento</h2><button class="sm2" data-act="trsetup">Configurar</button></div><p class="sm" style="margin:6px 0 0">Cadastre o Monjaro (ou outro remédio de uso contínuo) pra marcar as aplicações e ver os efeitos e a efetividade.</p></div>${labDetails()}`;
   const k=dk(),tk=day(k).sup||{},h=supTimes(s)[0]||'00:00',id=s.id+'@'+h,done=!!tk[id];
   return treatCard().replace('<h2>Tratamento: ','<div class="row sp"><h2 style="margin:0">Tratamento: ').replace(/<\/h2>/,`</h2><button class="ghost sm2" data-act="editsup" data-id="${s.id}">Editar</button></div>`)
@@ -1243,7 +1243,7 @@ function vPerfil(){const p=S.prof,T=targets();const o=(v,l,cur)=>`<option value=
    <label>Preferências alimentares</label><textarea data-p="pref" style="min-height:70px" placeholder="Ex.: gosto de ovos no café, almoço com arroz e feijão, nada de peixe">${esc(p.pref||'')}</textarea><p class="sm">A IA respeita esses campos nas sugestões, substituições e no plano.</p></div>
   ${T?`<div class="card"><div class="row sp"><h2 style="margin:0">${T.custom?'Suas metas (nutricionista)':'Suas metas calculadas'}</h2><button class="ghost sm2" data-act="custgoals">${T.custom?'Editar':'Usar metas da nutri'}</button></div>${[['Taxa metabólica basal',T.tmb,'kcal'],['Gasto diário estimado',T.get,'kcal'],['Meta de calorias',T.kcal,'kcal'],['Proteína',T.P,'g'],['Carboidrato',T.C,'g'],['Gordura',T.F,'g'],['Fibras',T.fb,'g'],['Água',T.water,'ml']].map(([l,v,u])=>`<div class="li"><span>${l}</span><span class="num">${r0(v)} ${u}</span></div>`).join('')}<div class="li"><span>IMC</span><span class="num">${r1(T.imc)}</span></div>
    <p class="sm">${T.refNote?esc(T.refNote)+' ':''}TMB ${(S.inbody||[]).at(-1)?.tmb&&S.prof.ibTMB!==false?'medida no InBody':'pela fórmula de Mifflin-St Jeor, com margem de erro de cerca de ±10%'}. O déficit fica limitado para não descer de 1,1× a TMB. Depois de 2–3 semanas de registro, compare a tendência de peso com o esperado e ajuste.</p></div>${adjustCard()}`:''}
-  ${(()=>{const s=glpSups()[0];return `<div class="card"><div class="row sp"><h2 style="margin:0">Tratamento</h2><button class="ghost sm2" data-act="${s?'medsheet':'trsetup2'}">${s?'Abrir':'Configurar'}</button></div><p class="sm" style="margin:6px 0 0">${s?`${esc(s.n)} · ${s.freq==='semanal'?'toda '+WD[+s.wd||0].toLowerCase():'diário'}. Marque as aplicações tocando no card dele no Início.`:'Cadastre o Monjaro pra marcar aplicações e acompanhar efeitos e efetividade.'}</p></div>`})()}${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA. Com ela, o app calcula refeições pela <b>foto do prato</b>, entende frases livres e responde qualquer pergunta no Assistente. Se a IA falhar, ele volta pro modo local sozinho.</p>
+  ${lockSettings()}${ouraSettings()}${linksCard()}<div class="card"><h2>Inteligência artificial (opcional)</h2><p class="sm" style="margin-top:0">Tudo funciona sem IA. Com ela, o app calcula refeições pela <b>foto do prato</b>, entende frases livres e responde qualquer pergunta no Assistente. Se a IA falhar, ele volta pro modo local sozinho.</p>
    <label>Qual IA usar</label>${sel('ai_p',[['gemini','Google Gemini (tem plano grátis)'],['anthropic','Anthropic Claude (pago por uso)']],S.cfg?.prov||'gemini')}
    <div id="ai_gbox"><label>Chave do Gemini</label><input type="password" id="ai_gk" value="${esc(S.cfg?.gkey||'')}" placeholder="AIza…" autocomplete="off">
     <p class="sm">Crie grátis em <b>aistudio.google.com/apikey</b> com sua conta Google (sem cartão): Create API key → copiar → colar aqui. No plano grátis o Google pode usar o que você envia pra melhorar os produtos dele e há limite de uso por dia.</p></div>
