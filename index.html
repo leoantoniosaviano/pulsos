@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-08-f';
+const APPVER='2026-12-08-g';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -309,7 +309,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
    ${tile({l:tcal?'Calorias ativas':'Gasto',v:tcal?r0(o.acal||0).toLocaleString('pt-BR'):r0(T.get).toLocaleString('pt-BR'),u:'kcal',s:tcal?`basal ${r0(T.tmb)} + ativas ${r0(o.acal||0)} + digestão ${tef} = ${r0(tcal).toLocaleString('pt-BR')}`:'estimado pela fórmula',st:'none',act:'data-act="gorot" data-v="rec"'})}
    ${tile({l:ib?'Corpo':'Peso',v:wT?c1(wT.t):'—',u:'kg',s:[w7&&wT&&w7!==wT?`${wT.t-w7.t>0?'+':''}${c1(wT.t-w7.t)} kg em 7 dias`:'',ib?.pgc!=null?`${c1(ib.pgc)}% gordura`:''].filter(Boolean).join(' · ')||'toque pra pesar',st:'none',act:'data-tab="corpo"'})}
    ${tile({l:'Treino',v:tlx?.went==='sim'?'Feito':tlx?.went==='descanso'?'Descanso':tlx?.went==='nao'?'Faltou':'Hoje',s:tlx?.what?esc(tlx.what):nf?esc(nf.name):'crie uma ficha',st:tlx?.went==='sim'?'good':tlx?.went==='nao'?'bad':'none',act:'data-act="gotreino"'})}
-   ${glp1On()?(()=>{const s=glpSups()[0],lt=lastTaken(s),nx=((+s.wd||0)-wdOf(k)+7)%7;return tile({l:s.n,v:isDueDay(s,k)&&lt!==k?'Hoje':lt===k?'Aplicado':nx===1?'Amanhã':WD[+s.wd||0].slice(0,3),s:lt?`última ${fmtD(lt)}`:'sem aplicações marcadas',st:lt===k?'good':isDueDay(s,k)?'mid':'none',act:'data-act="medsheet"'})})():tile({l:'Humor e energia',v:d.mood?.energia?d.mood.energia+'/5':'—',s:d.mood?.humor?`humor ${d.mood.humor}/5`:'toque pra registrar',st:'none',act:'data-act="gorot" data-v="hab"'})}
+   ${glp1On()?(()=>{const s=glpSups()[0],lt=lastTaken(s),nx=((+s.wd||0)-wdOf(k)+7)%7;return tile({l:s.n,v:isDueDay(s,k)&&lt!==k?'Hoje':lt===k?'Aplicado':nx===1?'Amanhã':WD[+s.wd||0].slice(0,3),s:lt?`última ${fmtD(lt)}`:'sem aplicações marcadas',st:lt===k?'good':isDueDay(s,k)?'mid':'none',act:'data-act="medsheet"'})})():''}
   </div>`}
 
 function vDieta(){const sub=S.dsub||'diario',seg=`<div class="row" style="gap:6px;margin-bottom:12px">${[['diario','Diário'],['plano','Plano e compras'],['receitas','Receitas']].map(([v,l])=>`<button class="${sub===v?'co':'ghost'} sm2" data-act="dsub" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -695,7 +695,7 @@ const MOODS=[['humor','Humor'],['energia','Energia'],['estresse','Estresse'],['f
 const allHab=()=>[...HAB,...(S.habits||[]).map(h=>[h.id,h.n])];
 function vHab(){const d=day(dk()),h=d.hab||{},m=d.mood||{};
   return `${gfxCard()}<div class="card"><h2>Hábitos de hoje</h2>${allHab().map(([k,l])=>`<label class="row" style="color:var(--ink);font-size:16px;gap:10px;flex-wrap:nowrap;margin:8px 0"><input type="checkbox" style="width:22px;min-height:22px;flex:none" data-hab="${esc(k)}" ${h[k]?'checked':''}>${esc(l)}</label>`).join('')}<button class="ghost sm2" data-act="addhab">+ Hábito personalizado</button></div>
-  <div class="card"><h2>Como você está</h2>${MOODS.map(([k,l])=>`<div style="margin:10px 0"><div class="row sp sm"><span style="color:var(--ink)">${l}</span><span class="num">${m[k]||'—'}/5</span></div><div class="g3" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px">${[1,2,3,4,5].map(v=>`<button class="${m[k]==v?'co':'ghost'} sm2" data-act="mood" data-k="${k}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
+  <div class="card"><h2>Corpo hoje</h2>
    <label>Intestino</label><select data-f="intest">${[['','—'],['normal','Normal'],['preso','Preso'],['solto','Solto']].map(([v,l])=>`<option value="${v}" ${d.intest===v?'selected':''}>${l}</option>`).join('')}</select>
    <label>Sintomas físicos</label><input data-f="sint" value="${esc(d.sint||'')}" placeholder="Ex.: dor de cabeça, lombar travada"></div>
   ${vAssoc()}`}
@@ -704,9 +704,9 @@ function vAssoc(){const ks=Object.keys(S.days).sort().slice(-60),rows=[];
   const lateCaf=k=>(S.days[k]?.wlog||[]).some(x=>DR.find(y=>y[0]===x.k)?.[3]>0&&x.t>='14:00');
   const trained=k=>S.sessions.some(s=>s.d===k);
   const facs=[...allHab().map(([k,l])=>[l,d=>!!S.days[d]?.hab?.[k]]),['Cafeína depois das 14h',lateCaf],['Treinou no dia',trained],['Bateu a meta de água',d=>(S.days[d]?.water||0)>=waterGoal(d).g]];
-  for(const [l,f] of facs)for(const [ml,mf] of [['qualidade do sono da noite seguinte',sq],['energia no dia',en]]){const a=[],b=[];for(const k of ks){const v=mf(k);if(v==null)continue;(f(k)?a:b).push(v)}
+  for(const [l,f] of facs)for(const [ml,mf] of [['qualidade do sono da noite seguinte',sq]]){const a=[],b=[];for(const k of ks){const v=mf(k);if(v==null)continue;(f(k)?a:b).push(v)}
     if(a.length>=4&&b.length>=4){const ma=a.reduce((x,y)=>x+y,0)/a.length,mb=b.reduce((x,y)=>x+y,0)/b.length;if(Math.abs(ma-mb)>=.4)rows.push(`<div class="li"><span>${esc(l)} → ${ml}</span><span class="num">${r1(ma)} vs ${r1(mb)}</span></div>`)}}
-  return `<div class="card"><h2>Possíveis associações</h2>${rows.length?rows.join(''):'<p class="mute">Ainda poucos dados. Com umas duas semanas de registros de hábitos, sono e humor, aparecem aqui as diferenças que chamam atenção.</p>'}<p class="sm">Compara a média (1–5) nos dias com e sem cada fator, mostrando só diferenças de 0,4 ponto ou mais com pelo menos 4 dias de cada lado. Associação não prova causa.</p></div>`}
+  return `<div class="card"><h2>Possíveis associações</h2>${rows.length?rows.join(''):'<p class="mute">Ainda poucos dados. Com umas duas semanas de registros de hábitos e sono, aparecem aqui as diferenças que chamam atenção.</p>'}<p class="sm">Compara a média (1–5) nos dias com e sem cada fator, mostrando só diferenças de 0,4 ponto ou mais com pelo menos 4 dias de cada lado. Associação não prova causa.</p></div>`}
 function vRotina(){const sub=(S.rsub==='sup'?'':S.rsub)||'sono',seg=`<div class="row" style="gap:6px;margin-bottom:12px">${[['rec','Recuperação'],['sono','Sono'],['agua','Água'],['hab','Hábitos']].map(([v,l])=>`<button class="${sub===v?'co':'ghost'} sm2" data-act="rsub" data-v="${v}">${l}</button>`).join('')}</div>`;
   return '<h1>Rotina</h1>'+seg+({rec:vRecup,sono:vSono,agua:vAgua,sup:vSup,hab:vHab}[sub])()}
 
