@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-09-e';
+const APPVER='2026-12-09-f';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -190,15 +190,16 @@ function localPlan(T){const days=[];
   return {at:dk(),days,shop,src:'local'}}
 // IA opcional: chave da API da Anthropic guardada só neste aparelho
 function makeAI(key,model){return {async json(prompt,opts={}){const content=[];
-  for(const img of (opts.images||[]).slice(0,1)){const url=await shrink(img);content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:url.split(',')[1]}})}
+  for(const img of (opts.images||[]).slice(0,1)){const url=await shrink(img,opts.max,opts.q);content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:url.split(',')[1]}})}
   content.push({type:'text',text:prompt+'\n\nResponda apenas com o JSON válido, sem markdown nem texto extra.'});
   let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:model||'claude-sonnet-5-5',max_tokens:opts.modelTier==='complex'?12000:3000,messages:[{role:'user',content}]})})}catch(e){throw {code:'offline'}}
   if(!r.ok)throw {code:r.status===401?'auth':r.status===429?'rate_limited':'http',status:r.status};
   const j=await r.json(),t=(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0)throw {code:'parse'};return JSON.parse(t.slice(a,b+1))}}}
-function makeGemini(key){const models=[S.cfg?.gmodel||'gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest'];return {prov:'gemini',async json(prompt,opts={}){const parts=[];
-  for(const img of (opts.images||[]).slice(0,1)){const url=await shrink(img);parts.push({inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}})}
+const noThink={};function makeGemini(key){const models=[S.cfg?.gmodel||'gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest'];return {prov:'gemini',async json(prompt,opts={}){const parts=[];
+  for(const img of (opts.images||[]).slice(0,1)){const url=await shrink(img,opts.max,opts.q);parts.push({inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}})}
   parts.push({text:prompt+'\n\nResponda apenas com o JSON válido.'});let last={code:'http'};
-  for(const m of models){let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:.2}})})}catch(e){throw {code:'offline'}}
+  const ms=[...models];for(const m of ms){let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:.2,...(opts.think!=null&&!noThink[m]?{thinkingConfig:{thinkingBudget:opts.think}}:{})}}),signal:TO(60000)})}catch(e){throw {code:'offline'}}
+    if(r.status===400&&opts.think!=null&&!noThink[m]){noThink[m]=1;r=null}if(!r){ms.splice(ms.indexOf(m)+1,0,m);continue}
     if(r.status===404){last={code:'model'};continue}
     if(!r.ok){const j=await r.json().catch(()=>({}));const msg=JSON.stringify(j);throw {code:/API_KEY|PERMISSION|key not valid/i.test(msg)||r.status===401||r.status===403?'auth':r.status===429?'rate_limited':'http',status:r.status}}
     const j=await r.json(),t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0)throw {code:'parse'};if(S.cfg)S.cfg.gmodel=m;return JSON.parse(t.slice(a,b+1))}
@@ -361,7 +362,7 @@ Regras: use valores da TACO ou TBCA quando existirem; senão, rótulos típicos 
 Responda somente JSON: {"items":[{"n":"nome curto","g":150,"k":128,"p":2.5,"c":28.1,"f":0.2,"fb":1.6,${MSPEC.split(' com')[0]}}],"obs":"frase curta só se houver suposição relevante, senão vazio"}
 (${MSPEC.split(' com ')[1]})
 Alimentos: """${String(text).slice(0,2000)}"""`;
-  try{const opts={modelTier:'default',cache:false};if(file&&imgOK)opts.images=[file];
+  try{const opts={modelTier:'default',cache:false};if(file&&imgOK){opts.images=[file];opts.think=1024}
     const v=await AI.json(prompt,opts);const arr=Array.isArray(v?.items)?v.items:[];if(!arr.length)throw {message:'vazio'};
     return {items:arr.slice(0,40).map(cleanItem),obs:String(v.obs||'').slice(0,240),src:'estimado pela IA'}}
   catch(e){return {items:localParse(text),obs:aiErr(e)+' Usei a base local.',src:'base local'}}}
@@ -586,7 +587,7 @@ function vCal(){const off=S.calOff||0,base=new Date();const M=new Date(base.getF
 let UID=null;const photoCache={};
 const phRef=()=>true;
 async function photoSrc(id){if(photoCache[id])return photoCache[id];try{const v=await idbDo('readonly',st=>st.get(id));photoCache[id]=typeof v==='string'&&v.startsWith('data:image/')?v:null}catch(e){photoCache[id]=null}return photoCache[id]}
-function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=u})}
+function shrink(file,max=1024,q=.75){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=u})}
 async function addPhoto(){const f=$('#ph_f').files[0],pose=$('#ph_p').value,d=$('#ph_d').value||dk();if(!f)return toast('Escolha uma foto');
   const st=$('#ph_s');st.textContent='Salvando…';try{const img=await shrink(f),id=uid();await idbDo('readwrite',st=>st.put(img,id));photoCache[id]=img;(S.photos||(S.photos=[])).push({id,d,pose});S.photos.sort((a,b)=>a.d<b.d?-1:1);save();close();render()}catch(e){st.textContent='Não consegui salvar a foto. Tente uma imagem JPG ou PNG.'}}
 function photosCard(){const P=S.photos||[];if(!P.length)return `<div class="card"><div class="row sp"><h2 style="margin:0">Fotos de evolução</h2><button class="sm2" data-act="addph">+ Foto</button></div><p class="mute">Tire sempre no mesmo lugar, luz e horário (de manhã, em jejum) pra comparar de verdade.</p></div>`;
@@ -1074,9 +1075,10 @@ function adjustCard(){const T=targets();if(!T||T.custom)return '';const R=realTD
 // ================= ADICIONAR PRODUTO PELA TABELA NUTRICIONAL (leitura no aparelho, grátis)
 let ocrP=null;
 const loadOCR=()=>ocrP||(ocrP=new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const sc=document.createElement('script');sc.src='ocr/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>{ocrP=null;rej(new Error('ocr'))};document.head.appendChild(sc)}));
-async function ocrImage(file,onP){const T=await loadOCR();
-  const w=await T.createWorker('por',1,{workerPath:'ocr/worker.min.js',corePath:'ocr/',langPath:'ocr/',workerBlobURL:false,gzip:true,logger:m=>{if(m.status==='recognizing text'&&onP)onP(m.progress)}});
-  try{const url=await shrinkTo(file,1800);const {data}=await w.recognize(url);return data.text||''}finally{await w.terminate()}}
+let ocrW=null,ocrOnP=null;
+const ocrWorker=()=>ocrW||(ocrW=loadOCR().then(T=>T.createWorker('por',1,{workerPath:'ocr/worker.min.js',corePath:'ocr/',langPath:'ocr/',workerBlobURL:false,gzip:true,logger:m=>{if(m.status==='recognizing text'&&ocrOnP)ocrOnP(m.progress)}})).catch(e=>{ocrW=null;throw e}));
+async function ocrImage(file,onP){const [w,url]=await Promise.all([ocrWorker(),shrinkTo(file,1800)]);ocrOnP=onP;
+  try{const {data}=await w.recognize(url);return data.text||''}catch(e){try{(await ocrW).terminate()}catch(x){}ocrW=null;throw e}finally{ocrOnP=null}}
 function shrinkTo(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.25)';g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.9))};im.onerror=rej;im.src=u})}
 // lê a tabela nutricional no padrão brasileiro (ANVISA): colunas "100 g | porção | %VD" ou só "porção | %VD"
 function parseLabel(raw){const t=norm(raw).replace(/(\d),(\d)/g,'$1.$2').replace(/[|]/g,' ').replace(/\bo(?=[.,]?\d)/g,'0'),L=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -1099,7 +1101,7 @@ const PF=[['k','Calorias','kcal'],['p','Proteínas','g'],['c','Carboidratos','g'
 function productSheet(m,prefill){const P=prefill||{};open(`<div class="row sp"><h2 style="margin:0">Adicionar produto</h2><button class="x" data-act="close">✕</button></div>
   <label>Nome do produto</label><input id="pd_n" value="${esc(P.n||'')}" placeholder="Ex.: Whey Isolado Marca X">
   <label class="btn co" style="display:flex;align-items:center;justify-content:center;margin:12px 0 4px;cursor:pointer">Fotografar a tabela nutricional<input type="file" accept="image/*" id="pd_img" style="display:none"></label>
-  <p class="sm" id="pd_s">O celular lê a tabela e preenche os campos. Foto reta, de perto e com boa luz.${AI?' Com a IA ativa, a leitura é feita por ela.':''}</p>
+  ${(!AI&&setTimeout(()=>ocrWorker().catch(()=>{}),300),'')}<p class="sm" id="pd_s">O celular lê a tabela e preenche os campos. Foto reta, de perto e com boa luz.${AI?' Com a IA ativa, a leitura é feita por ela.':''}</p>
   <div class="g2"><div><label>Porção (g ou ml)</label><input id="pd_por" inputmode="decimal" value="${esc(P.por??'')}" placeholder="30"></div><div><label>Medida caseira</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input id="pd_uq" inputmode="decimal" value="${esc(P.unitQ??'')}" placeholder="1" style="width:56px"><input id="pd_un" value="${esc(P.unitN||'')}" placeholder="scoop"></div></div></div>
   <p class="sm" style="margin:6px 0 0">Ex.: porção 30 g = 1 scoop. Aí "2 scoops de whey" na Refeição vira 60 g.</p>
   <h2 style="margin:14px 0 0;font-size:16px">Por porção</h2><div class="g2">${PF.map(([k,l,u])=>`<div><label>${l} (${u})</label><input id="pd_${k}" inputmode="decimal" value="${P.perPor&&P.perPor[k]!=null?esc(r1(P.perPor[k])):''}"></div>`).join('')}</div>
@@ -1109,7 +1111,7 @@ const pv=id=>{const v=String($('#'+id)?.value||'').replace(',','.');const n=pars
 function pdCheck(){const el=$('#pd_chk');if(!el)return;const k=pv('pd_k'),p=pv('pd_p')||0,c=pv('pd_c')||0,f=pv('pd_f')||0;if(k==null){el.textContent='';return}
   const est=p*4+c*4+f*9;el.style.color=est&&Math.abs(est-k)>Math.max(15,k*.2)?'var(--co)':'var(--mute)';el.textContent=est?`Conferência: macros somam ${r0(est)} kcal contra ${r0(k)} kcal do rótulo${Math.abs(est-k)>Math.max(15,k*.2)?' — confira se algum número foi lido errado.':'. Bate.'}`:''}
 async function pdRead(file){const st=$('#pd_s');let lab=null;
-  if(AI){st.textContent='A IA está lendo o rótulo…';try{const v=await AI.json(`Leia a tabela nutricional da foto (rótulo brasileiro). Responda JSON: {"nome":"nome do produto se visível ou vazio","porcao_g":30,"medida_qtd":1,"medida_nome":"scoop","por_porcao":{"k":kcal,"p":g,"c":g,"f":g,"sat":g,"fb":g,"acu":g,"na":mg}}. Use null no que não aparecer.`,{images:[file],modelTier:'default'});
+  if(AI){st.textContent='A IA está lendo o rótulo…';try{const v=await AI.json(`Leia a tabela nutricional da foto (rótulo brasileiro). Responda JSON: {"nome":"nome do produto se visível ou vazio","porcao_g":30,"medida_qtd":1,"medida_nome":"scoop","por_porcao":{"k":kcal,"p":g,"c":g,"f":g,"sat":g,"fb":g,"acu":g,"na":mg}}. Use null no que não aparecer.`,{images:[file],modelTier:'default',max:1600,q:.85,think:0});
     lab={n:String(v.nome||''),por:numv(v.porcao_g)||null,unitQ:numv(v.medida_qtd)||null,unitN:String(v.medida_nome||''),perPor:Object.fromEntries(PF.map(([k])=>[k,v.por_porcao&&v.por_porcao[k]!=null?numv(v.por_porcao[k]):null]))}}catch(e){st.textContent=aiErr(e)+' Usando a leitura do aparelho…'}}
   if(!lab){st.textContent='Preparando o leitor (primeira vez baixa uns 5 MB)…';let txt='';
     try{txt=await ocrImage(file,p=>{st.textContent=`Lendo a tabela… ${r0(p*100)}%`})}catch(e){st.textContent='Não consegui abrir o leitor. Preencha à mão.';return}

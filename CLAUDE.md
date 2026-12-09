@@ -146,6 +146,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 13. Oura "ao vivo": sync a cada 3 min com o app aberto e ao voltar (após 1 min), FC mais recente (heartrate, últimas 6 h) e botão ↻ no card do Oura.
 14. Calorias ativas com o horário até onde o Oura já mandou dado (`o.at`, do `met` do daily_activity), no Início e no card do Oura.
 15. Quadro "Gasto de hoje" no Início: basal inteiro + 10% do comido + ativas do Oura, com a soma discriminada. Topo do Início mostra "Oura: última conexão HH:MM · dados até HH:MM" (toque = sincroniza).
+16. Fotos mais rápidas: leitor do rótulo fica carregado e reaproveitado (pré-carrega ao abrir "Adicionar produto" sem IA); Gemini sem "pensar" no rótulo (imagem 1600px nítida) e com raciocínio curto no prato (1024px), timeout de 60 s.
 
 ## Pendências
 - Do lado dele:
