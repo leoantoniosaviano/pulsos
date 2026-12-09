@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-08-h';
+const APPVER='2026-12-08-i';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -221,7 +221,7 @@ async function restoreIDB(){try{for(const k of [K('pulso_oura'),K('pulso_lock')]
   try{const j=await idbKV('readonly',st=>st.get(K('state')));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem(K('pulso'),j)}catch(e){}return true}}catch(e){}return false}
 async function boot(){try{if(localStorage.getItem('pulso_upd')){localStorage.removeItem('pulso_upd');setTimeout(()=>toast('App atualizado'),600)}}catch(e){}setTimeout(checkUpdate,3000);setupAI();if(LK())lockNow();render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
+function toast(m,undo){const t=$('#toast');t.textContent=m;t.style.display='block';t.style.pointerEvents=undo?'auto':'';t.style.cursor=undo?'pointer':'';t.onclick=undo?()=>{t.style.display='none';t.onclick=null;undo()}:null;clearTimeout(t._t);t._t=setTimeout(()=>{t.style.display='none';t.onclick=null},undo?5000:2600)}
 const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
 
 // ---------- cálculos
@@ -654,7 +654,7 @@ function waterGoal(k){const T=targets();if(!T)return 2500;const d=day(k),x=tl(k)
   if(S.sessions.some(s=>s.d===k)||(x&&x.went==='sim')){g+=500;why.push('+500 ml pelo treino')}
   const spm=(x?.sports||[]).reduce((a,s)=>a+(+s.min||0),0);if(spm){g+=Math.round(spm/60*500);why.push(`+${Math.round(spm/60*500)} ml por ${spm} min de esporte`)}
   if(d.hot){g+=500;why.push('+500 ml pelo calor')}return {g,why}}
-function addDrink(kind,ml){const d=day(dk()),D=DR.find(x=>x[0]===kind)||DR[0];(d.wlog||(d.wlog=[])).push({t:nowHM(),ml,k:kind});d.water=Math.max(0,(d.water||0)+ml*D[2]);save();render()}
+function addDrink(kind,ml){const d=day(dk()),D=DR.find(x=>x[0]===kind)||DR[0];const e={t:nowHM(),ml,k:kind};(d.wlog||(d.wlog=[])).push(e);d.water=Math.max(0,(d.water||0)+ml*D[2]);save();render();toast(`+${ml} ml · toque aqui pra desfazer`,()=>{const i=d.wlog.indexOf(e);if(i<0)return;d.wlog.splice(i,1);d.water=Math.max(0,(d.water||0)-ml*D[2]);save();render();toast('Desfeito')})}
 function vAgua(){const k=dk(),d=day(k),{g,why}=waterGoal(k),log=d.wlog||[];const caf=log.reduce((a,x)=>a+x.ml*((DR.find(y=>y[0]===x.k)||[0,0,0,0])[3]),0);
   const blocks=[['Madrugada',0,360],['Manhã',360,720],['Tarde',720,1080],['Noite',1080,1440]].map(([l,a,b])=>[l,log.filter(x=>{const m=hm2m(x.t);return m>=a&&m<b}).reduce((s,x)=>s+x.ml,0)]);
   const hrs={};log.forEach(x=>{const h=x.t.slice(0,2);hrs[h]=(hrs[h]||0)+x.ml});const hourMax=Math.max(0,...Object.values(hrs));
