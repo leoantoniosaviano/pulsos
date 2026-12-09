@@ -17,7 +17,7 @@ Fale com ele em português, de forma casual e direta. Ele quer **custo zero** e 
 | Arquivo | O que é |
 |---|---|
 | `index.html` | O app inteiro: HTML, CSS e JS num único arquivo, com a tabela TACO embutida em `<script id="taco">` (597 alimentos com micronutrientes). |
-| `sw.js` | Service worker com cache network-first. A constante `V` (`pulso-vNN`) precisa subir a cada release. |
+| `sw.js` | Service worker: serve do cache e atualiza em segundo plano. A constante `V` (`pulso-vNN`) precisa subir a cada release. |
 | `manifest.json`, `icon-*.png` | PWA. |
 | `zxing.min.js` | Leitor de código de barras (ZXing). Os dados vêm do Open Food Facts. |
 | `ocr/` | Tesseract.js, que lê o rótulo nutricional no próprio aparelho. |
@@ -142,6 +142,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 9. Gasto ao vivo: basal + ativas do Oura + 10% do consumido, com sync a cada 10 min.
 10. Removidos: Suplementos, humor/energia e acompanhamento de remédio.
 11. Água com desfazer e botão −último copo. Face ID sem pedir duas vezes.
+12. Velocidade: abre pelo cache na hora (atualiza em 2º plano), fonte sem travar a abertura, Oura com timeout, sync rápido ao abrir, erros silenciosos no sync automático e refresh token preservado.
 
 ## Pendências
 - Do lado dele:

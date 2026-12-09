@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Pulso · saúde e treino</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: calmo, preciso, de painel de atleta
    IDEA: um relógio esportivo — anéis de progresso e números grandes
@@ -76,9 +76,9 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-08-l';
+const APPVER='2026-12-09-a';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
-let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}location.reload()}}catch(e){}}
+let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__rl){window.__rl=1;location.reload()}});
 const $=s=>document.querySelector(s);
@@ -219,7 +219,7 @@ function save(){S.ts=Date.now();const j=JSON.stringify(S);try{localStorage.setIt
 function idbKV(mode,fn){return idb().then(d=>new Promise((res,rej)=>{const tx=d.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}))}
 async function restoreIDB(){try{for(const k of [K('pulso_oura'),K('pulso_lock')]){if(localStorage.getItem(k)==null){const v=await idbKV('readonly',st=>st.get(k));if(typeof v==='string')localStorage.setItem(k,v)}}}catch(e){}
   try{const j=await idbKV('readonly',st=>st.get(K('state')));if(!j)return false;const o=JSON.parse(j);if((o.ts||0)>(S.ts||0)){S=Object.assign(def(),o);try{localStorage.setItem(K('pulso'),j)}catch(e){}return true}}catch(e){}return false}
-async function boot(){try{if(localStorage.getItem('pulso_upd')){localStorage.removeItem('pulso_upd');setTimeout(()=>toast('App atualizado'),600)}}catch(e){}setTimeout(checkUpdate,3000);setupAI();if(LK()){let u=0;try{u=+sessionStorage.getItem('pulso_unl')||0}catch(e){}if(Date.now()-u>120000)lockNow()}render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()&&(got||!S.oura?.last||Date.now()-S.oura.last>3*36e5))setTimeout(()=>ouraSync(got?45:5),400);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function boot(){try{if(localStorage.getItem('pulso_upd')){localStorage.removeItem('pulso_upd');setTimeout(()=>toast('App atualizado'),600)}}catch(e){}setTimeout(checkUpdate,3000);setupAI();if(LK()){let u=0;try{u=+sessionStorage.getItem('pulso_unl')||0}catch(e){}if(Date.now()-u>120000)lockNow()}render();if(new URLSearchParams(location.search).get('oura'))history.replaceState(null,'',location.pathname);setTimeout(ouraClaim,200);if(await restoreIDB()){setupAI();render()}else if(S.ts)save();let got=false;try{got=await ouraCatch()}catch(e){}if(otok()){const ag=Date.now()-(S.oura?.last||0);if(got||ag>3*36e5)setTimeout(()=>ouraSync(got?45:5,!got),400);else if(ag>10*60000)setTimeout(()=>ouraSync(2,1),400)}try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 function toast(m,undo){const t=$('#toast');t.textContent=m;t.style.display='block';t.style.pointerEvents=undo?'auto':'';t.style.cursor=undo?'pointer':'';t.onclick=undo?()=>{t.style.display='none';t.onclick=null;undo()}:null;clearTimeout(t._t);t._t=setTimeout(()=>{t.style.display='none';t.onclick=null},undo?5000:2600)}
 const day=k=>S.days[k]||(S.days[k]={meals:{},water:0,steps:''});
@@ -722,8 +722,8 @@ const PROXY_DEF='https://pulsos.leoantoniosaviano.workers.dev';
 const PXY=()=>((S.oura?.proxy||'').trim()||PROXY_DEF||(/\.vercel\.app$/.test(location.hostname)?location.origin:'')).replace(/\/+$/,'');
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64u=s=>{try{return decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return ''}};
-const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||null};try{localStorage.setItem(K('pulso_oura'),JSON.stringify(o))}catch(e){}save();return o};
-async function tokenCall(px,body){const r=await fetch(px+'/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw {code:r.status===500?'secret':'auth',msg:j.error_description||j.error||''};return j}
+const saveTok=j=>{const o={t:j.access_token,exp:Date.now()+((+j.expires_in||86400)-120)*1000,r:j.refresh_token||(otokRaw()||{}).r||null};try{localStorage.setItem(K('pulso_oura'),JSON.stringify(o))}catch(e){}save();return o};
+async function tokenCall(px,body){const r=await fetch(px+'/oauth/token',{signal:TO(20000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw {code:r.status===500?'secret':'auth',msg:j.error_description||j.error||''};return j}
 // token válido; renova sozinho quando há token de renovação (modo com intermediário)
 async function getTok(){const t=otokRaw();if(!t)return null;if(t.exp>Date.now())return t.t;if(!t.r)return null;const px=PXY();if(!px)return null;
   if(!refreshing)refreshing=tokenCall(px,{grant_type:'refresh_token',refresh_token:t.r,client_id:(S.oura?.cid||'').trim()}).then(saveTok).finally(()=>{refreshing=null});
@@ -760,12 +760,13 @@ async function ouraCatch(){const q=new URLSearchParams(location.search),h=new UR
   if(!st0){showCode(o);return true}
   toast('Oura conectado');return true}
 async function ouraRevoke(){const t=otokRaw(),px=PXY();try{localStorage.removeItem(K('pulso_oura'))}catch(e){}save();if(t&&px)try{await fetch(px+'/oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t.t})})}catch(e){}}
+const TO=ms=>{try{return AbortSignal.timeout(ms)}catch(e){const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal}};
 async function oget(path,qs,t){const out=[];let next=null,guard=0;
   do{const px=PXY(),u=new URL((px?px+'/v2/usercollection/':OURA_API)+path);for(const k in qs)u.searchParams.set(k,qs[k]);if(next)u.searchParams.set('next_token',next);
-    const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
+    const r=await fetch(u,{signal:TO(25000),headers:{Authorization:'Bearer '+t}});if(r.status===401)throw {code:'auth'};if(r.status===403)throw {code:'403'};if(r.status===429)throw {code:'rate'};if(!r.ok)throw {code:'http',status:r.status};
     const j=await r.json();out.push(...(j.data||[]));next=j.next_token}while(next&&++guard<10);return out}
 const hm=iso=>{const m=String(iso||'').match(/T(\d{2}:\d{2})/);return m?m[1]:''};
-async function ouraSync(days,quiet){if(ouraBusy)return;let T0=null;try{T0=await getTok()}catch(e){T0=null}if(!T0){render();return toast('Conecte o Oura de novo (Perfil → Oura Ring)')}ouraBusy=true;render();
+async function ouraSync(days,quiet){if(ouraBusy)return;let T0=null;try{T0=await getTok()}catch(e){T0=null}if(!T0){render();if(!quiet)toast('Conecte o Oura de novo (Perfil → Oura Ring)');return}ouraBusy=true;lastLive=Date.now();render();
   const end=addDays(dk(),1),start=addDays(dk(),-(days||(S.oura?.last?10:45)));const q={start_date:start,end_date:end};
   const d={...OD()},g=k=>d[k]||(d[k]={});
   try{const [rd,ds,da,sl,sp,stx,wo]=await Promise.all([oget('daily_readiness',q,T0),oget('daily_sleep',q,T0),oget('daily_activity',q,T0),oget('sleep',q,T0),oget('daily_spo2',q,T0).catch(()=>[]),oget('daily_stress',q,T0).catch(()=>[]),oget('workout',q,T0).catch(()=>[])]);
@@ -779,7 +780,7 @@ async function ouraSync(days,quiet){if(ouraBusy)return;let T0=null;try{T0=await 
     const wd={};wo.forEach(x=>{const k=x.day;if(!k)return;const min=x.start_datetime&&x.end_datetime?Math.round((new Date(x.end_datetime)-new Date(x.start_datetime))/60000):0;(wd[k]||(wd[k]=[])).push({a:String(x.activity||'treino').replace(/_/g,' '),cal:Math.round(x.calories||0),min,int:x.intensity||'',src:x.source||''})});
     for(const k in wd)g(k).wo=wd[k];
     S.oura={...(S.oura||{}),d,last:Date.now()};save();if(!quiet)toast('Oura sincronizado')}
-  catch(e){toast(e&&e.code==='auth'?'Acesso ao Oura expirou: conecte de novo':e&&e.code==='403'?'O Oura recusou: confira a assinatura e as permissões':e&&e.code==='rate'?'Limite da API do Oura; tente em alguns minutos':(e instanceof TypeError?(S.oura?.proxy?'Sem conexão com o intermediário: confira o endereço do Worker':'Sem conexão com o Oura (internet ou bloqueio do navegador)'):'Falha ao sincronizar o Oura'))}
+  catch(e){if(quiet&&!(e&&e.code==='auth'))return void(ouraBusy=false,render());toast(e&&e.code==='auth'?'Acesso ao Oura expirou: conecte de novo':e&&e.code==='403'?'O Oura recusou: confira a assinatura e as permissões':e&&e.code==='rate'?'Limite da API do Oura; tente em alguns minutos':((e instanceof TypeError||e?.name==='AbortError'||e?.name==='TimeoutError')?(S.oura?.proxy?'Sem conexão com o intermediário: confira o endereço do Worker':'Sem conexão com o Oura (internet ou bloqueio do navegador)'):'Falha ao sincronizar o Oura'))}
   ouraBusy=false;render()}
 // estatísticas de base (mediana dos últimos 14 dias, sem o dia atual)
 const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
