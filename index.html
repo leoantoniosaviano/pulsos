@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-09-i';
+const APPVER='2026-12-10-a';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -326,7 +326,7 @@ function vDieta(){const sub=S.dsub||'diario',seg=`<div class="row" style="gap:6p
   <div class="card" style="margin-top:10px"><div class="g3 num" style="text-align:center"><div><div class="sm">kcal</div><b>${r0(t.k)}</b>${T?'<div class="sm">/'+r0(T.kcal)+'</div>':''}</div><div><div class="sm">P · C · G</div><b>${r0(t.p)}·${r0(t.c)}·${r0(t.f)}</b></div><div><div class="sm">fibras</div><b>${r0(t.fb)} g</b></div></div></div>
   <div class="row" style="margin-bottom:12px"><button class="co sm2" data-act="addprod">Adicionar produto</button><button class="ghost sm2" data-act="copyy">Copiar refeições de ontem</button><button class="ghost sm2" data-act="newfood">Cadastrar alimento</button></div>
   ${MEALS.map(([m,l])=>{const it=d.meals[m]||[],s=it.reduce((a,b)=>a+b.k,0);return `<div class="card"><div class="row sp"><h2 style="margin:0">${l}</h2><span class="num mute">${r0(s)} kcal</span></div>
-   ${it.map((x,i)=>`<div class="li"><div><div>${esc(x.n)}</div><div class="sm num">${r0(x.g)} ${unitOf(x.n)} · P${r0(x.p)} C${r0(x.c)} G${r0(x.f)}</div></div><div class="row"><span class="num">${r0(x.k)}</span><button class="x" data-act="subst" data-m="${m}" data-i="${i}" aria-label="substituir">⇄</button><button class="x" data-act="rmit" data-m="${m}" data-i="${i}" aria-label="remover">✕</button></div></div>`).join('')}
+   ${it.map((x,i)=>`<div class="li"><div><div>${esc(x.n)}</div><div class="sm num"><button class="x" style="padding:0 6px;min-height:28px;margin-left:-6px;color:var(--co);font-weight:700;text-decoration:underline" data-act="editq" data-m="${m}" data-i="${i}" aria-label="editar quantidade">${r0(x.g)} ${unitOf(x.n)} ✎</button> · P${r0(x.p)} C${r0(x.c)} G${r0(x.f)}</div></div><div class="row"><span class="num">${r0(x.k)}</span><button class="x" data-act="subst" data-m="${m}" data-i="${i}" aria-label="substituir">⇄</button><button class="x" data-act="rmit" data-m="${m}" data-i="${i}" aria-label="remover">✕</button></div></div>`).join('')}
    <div class="row" style="margin-top:10px"><button class="co sm2" data-act="addfood" data-m="${m}">+ Alimento</button>${S.favs.length?`<button class="ghost sm2" data-act="usefav" data-m="${m}">Favoritas</button>`:''}${it.length?`<button class="ghost sm2" data-act="savefav" data-m="${m}">Salvar favorita</button>`:''}</div></div>`}).join('')}
   ${micCard(k)}<p class="sm">⇄ sugere substituições equivalentes. Itens lançados pela aba Refeição já vêm com micronutrientes.</p>`}
 
@@ -1410,6 +1410,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    addfood:()=>foodSheet(b.dataset.m),
    pick:()=>{const f=findFood(b.dataset.id);close();portionSheet(f,b.dataset.m)},
    addit:()=>{const f=findFood(b.dataset.id),g=+$('#pg').value;if(!g)return;(D.meals[b.dataset.m]||(D.meals[b.dataset.m]=[])).push(toEntry({...f,g}));save();close();render()},
+   editq:()=>{const x=D.meals[b.dataset.m][+b.dataset.i];if(!x)return;const u=unitOf(x.n),v=prompt(`Nova quantidade de ${x.n} (${u}):`,r0(x.g));if(v==null)return;const g=parseFloat(String(v).replace(',','.'));if(!isFinite(g)||g<=0||g>5000)return toast('Quantidade inválida');
+     const B=x.b||(x.g?{k:x.k/x.g*100,p:x.p/x.g*100,c:x.c/x.g*100,f:x.f/x.g*100,fb:(x.fb||0)/x.g*100,m:x.m?scaleM(x.m,100/x.g):null}:null);if(!B)return;const q=g/100;Object.assign(x,{g,k:B.k*q,p:B.p*q,c:B.c*q,f:B.f*q,fb:(B.fb||0)*q,m:B.m?scaleM(B.m,q):x.m,b:B});save();render();toast(`${x.n}: ${r0(g)} ${u}`)},
    rmit:()=>{D.meals[b.dataset.m].splice(+b.dataset.i,1);save();render()},
    copyy:()=>{const y=day(addDays(k,-1));let n=0;for(const m in y.meals){D.meals[m]=[...(D.meals[m]||[]),...y.meals[m].map(x=>({...x}))];n+=y.meals[m].length}save();render();toast(n?n+' itens copiados':'Ontem está vazio')},
    savefav:()=>{open(`<h2>Salvar como favorita</h2><label>Nome</label><input id="fn" placeholder="Ex.: Café pré-treino"><div class="row" style="margin-top:12px"><button class="co" data-act="savefav2" data-m="${b.dataset.m}">Salvar</button><button class="ghost" data-act="close">Cancelar</button></div>`)},

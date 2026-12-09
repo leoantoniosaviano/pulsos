@@ -149,6 +149,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 16. Fotos mais rápidas: leitor do rótulo fica carregado e reaproveitado (pré-carrega ao abrir "Adicionar produto" sem IA); Gemini sem "pensar" no rótulo (imagem 1600px nítida) e com raciocínio curto no prato (1024px), timeout de 60 s.
 17. Repetir refeição em 1 toque (card na Refeição, últimos 21 dias, com desfazer); treino já preenche a carga sugerida quando bateu as reps (`progKg`) e mostra a última sessão; revisão semanal da meta no Início (`adjSug`, uma vez por semana, Aplicar ou Agora não).
 18. Início: dica de proteína que falta (após 13h, com alimentos que ele costuma comer) e resumo da semana anterior (fecha no ✕). Recuperação: "O que afeta sua recuperação" (HRV e sono da noite seguinte, com × sem). Sono: "Hora ideal de deitar" com latência e tempo acordado do Oura.
+19. Dieta → Diário: editar a quantidade de um item já lançado (toque no "70 g ✎", recalcula kcal, macros e micros).
 
 ## Pendências
 - Do lado dele:
