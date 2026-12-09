@@ -147,6 +147,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 14. Calorias ativas com o horário até onde o Oura já mandou dado (`o.at`, do `met` do daily_activity), no Início e no card do Oura.
 15. Quadro "Gasto de hoje" no Início: basal inteiro + 10% do comido + ativas do Oura, com a soma discriminada. Topo do Início mostra "Oura: última conexão HH:MM · dados até HH:MM" (toque = sincroniza).
 16. Fotos mais rápidas: leitor do rótulo fica carregado e reaproveitado (pré-carrega ao abrir "Adicionar produto" sem IA); Gemini sem "pensar" no rótulo (imagem 1600px nítida) e com raciocínio curto no prato (1024px), timeout de 60 s.
+17. Repetir refeição em 1 toque (card na Refeição, últimos 21 dias, com desfazer); treino já preenche a carga sugerida quando bateu as reps (`progKg`) e mostra a última sessão; revisão semanal da meta no Início (`adjSug`, uma vez por semana, Aplicar ou Agora não).
 
 ## Pendências
 - Do lado dele:

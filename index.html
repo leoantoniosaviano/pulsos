@@ -76,7 +76,7 @@ nav button[aria-current=true]{color:var(--co)}nav svg{width:24px;height:24px}
 // perfis: cada perfil tem as próprias chaves de armazenamento
 const CUR=(()=>{try{return localStorage.getItem('pulso_cur')||''}catch(e){return ''}})();
 const K=k=>CUR?k+'@'+CUR:k;
-const APPVER='2026-12-09-f';
+const APPVER='2026-12-09-g';
 // atualização automática: ao voltar pro app, confere se há versão nova publicada e recarrega
 let verChk=0;async function checkUpdate(){if(locked||authBusy||Date.now()-verChk<60000)return;verChk=Date.now();try{const r=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPVER='([^']+)'/);if(m&&m[1]!==APPVER){try{localStorage.setItem('pulso_upd','1')}catch(e){}try{const ks=(await caches.keys()).filter(k=>k.startsWith('pulso-'));for(const k of ks){const c=await caches.open(k);const h={headers:{'Content-Type':'text/html; charset=utf-8'}};await c.put('./',new Response(t,h));await c.put('./index.html',new Response(t,h))}}catch(e){}location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked&&!authBusy&&Date.now()>=graceUntil)checkUpdate()});
@@ -270,6 +270,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   const o=OD()[k]||{},sl=sleepOf(k),slm=sl?sleepDur(sl):null,gS=(S.sleepGoal||8)*60,WG=waterGoal(k).g,rc=recovery(k),rest=T.kcal-t.k,tef=r0(t.k*.1),tcal=o.acal!=null?T.tmb+(+o.acal||0)+tef:(o.tcal||null),tlx=tl(k),nf=nextFicha();
   // alertas que importam
   const al=[];if(glp1On()){const li=lowIntake();if(li&&li.lowK)al.push(['bad',`Comendo pouco nos últimos 3 dias (média ${r0(li.kc)} kcal)`]);for(const s of glpSups()){if(weeklyLate(s,k))al.push(['bad',`Dose de ${s.n} não marcada`]);else if(isDueDay(s,k)&&!Object.keys(d.sup||{}).some(x=>x.startsWith(s.id+'@')&&d.sup[x]))al.push(['mid',`Hoje é dia de ${s.n}`])}}
+  const aj=S.prof.adjSeen!==weekKey()?adjSug():null;
   if(slm!=null&&slm<gS-150)al.push(['mid',`Dormiu ${fmtDur(slm)}: pegue leve hoje`]);
   const sup=(S.sups||[]).filter(s=>!s.glp1).flatMap(s=>dueTimes(s,k).map(h=>s.id+'@'+h)).filter(i=>!(d.sup||{})[i]).length;if(sup)al.push(['mid',`${sup} dose(s) pendente(s)`]);
   // escala da barra de calorias
@@ -292,6 +293,7 @@ function vInicio(){const k=dk(),T=targets(),t=totals(k),d=day(k);
   <div class="hdr"><div style="min-width:0"><div class="sm" style="text-transform:capitalize">${new Date().toLocaleDateString('pt-BR',{weekday:'long'})}</div><div style="font-size:22px;font-weight:800;line-height:1.1">${new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}</div>${otok()?(()=>{const f=x=>new Date(x).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),L=S.oura?.last;return `<button class="ghost" data-act="osyncq" style="min-height:26px;padding:2px 8px;margin-top:4px;font-size:12px;border-radius:8px;color:var(--mute)">${ouraBusy?'⟳ conectando ao Oura…':`● Oura: última conexão ${L?f(L):'—'}${o.at?' · dados até '+f(o.at):''}`}</button>`})():''}</div>
    <div class="row" style="gap:6px;flex-wrap:nowrap;flex:none">${[['assist','Assistente','M12 3a7 7 0 00-7 7c0 2.4 1.2 4.5 3 5.7V19l3-2h1a7 7 0 000-14z'],['relatorio','Relatórios','M4 20V10M10 20V4M16 20v-7M22 20H2'],['perfil','Perfil','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']].map(([t,l,p])=>`<button class="ghost ic" data-tab="${t}" aria-label="${l}" title="${l}" style="padding:0;width:44px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg></button>`).join('')}</div></div>
   ${al.map(([s,x])=>`<div class="alr" style="background:color-mix(in srgb,${s==='bad'?'var(--co)':'var(--am)'} 18%,var(--card));border:1px solid ${s==='bad'?'var(--co)':'var(--am)'}">${dot(s==='bad'?R:A)}${esc(x)}</div>`).join('')}
+  ${aj?`<div class="card" style="border-color:var(--am)"><b>Revisão semanal da meta</b><p class="sm" style="margin:4px 0 8px">Pelo que você comeu e pela tendência do peso nas últimas 4 semanas, seu gasto real é ~${r0(aj.est)} kcal. Sugestão: meta de <b>${r0(aj.sugK)} kcal</b> (${aj.diff>0?'+':''}${aj.diff}).</p><div class="row"><button class="co sm2" data-act="adjweek" data-v="${aj.newOff}">Aplicar</button><button class="ghost sm2" data-act="adjweek">Agora não</button></div></div>`:''}
   <div class="hero">
    <div class="row sp" style="flex-wrap:nowrap"><div class="sm">Calorias de hoje${T.custom?' · metas da nutricionista':''}</div><button class="ghost" style="min-height:32px;padding:0 10px;font-size:13px;border-radius:10px" data-act="custgoals">${T.custom?'Editar metas':'Cadastrar metas'}</button></div>
    <div style="font-size:clamp(30px,10vw,42px);font-weight:800;line-height:1.05;letter-spacing:-.02em;color:${over&&-rest>150?'var(--co)':'var(--ink)'}">${rest>=0?`Restam ${r0(rest).toLocaleString('pt-BR')}`:`${r0(-rest).toLocaleString('pt-BR')} acima`}<small style="font-size:16px;font-weight:600;color:var(--mute)"> kcal</small></div>
@@ -330,6 +332,11 @@ function vDieta(){const sub=S.dsub||'diario',seg=`<div class="row" style="gap:6p
 let AI=null,imgOK=false;
 const rq={meal:'',text:'',items:null,busy:false,obs:'',src:''};
 const autoMeal=()=>{const h=new Date().getHours();return h<10?'cafe':h<15?'almoco':h<18?'lanche':h<22?'jantar':'ceia'};
+// refeições recentes pra repetir em 1 toque (últimos 21 dias, agrupadas por conteúdo)
+function recentMeals(){const M={};for(let i=0;i<21;i++){const k=addDays(dk(),-i),d=S.days[k];if(!d)continue;for(const [m] of MEALS){const a=d.meals?.[m];if(!a||!a.length)continue;const sig=a.map(x=>x.n+':'+r0(x.g)).sort().join('|');const o=M[sig]||(M[sig]={sig,m,k,n:0,items:a,kc:a.reduce((t,x)=>t+(x.k||0),0)});o.n++;if(k>o.k)o.k=k}}
+  return Object.values(M).sort((a,b)=>(b.n-a.n)||(b.k>a.k?1:-1)).slice(0,8)}
+function repeatCard(m){const R=recentMeals();if(!R.length)return '';const ML=Object.fromEntries(MEALS);window.__rep=R;
+  return `<div class="card"><h2>Repetir refeição</h2><p class="sm" style="margin-top:-4px">Toque pra lançar de novo em <b>${ML[m]}</b> de hoje.</p>${R.map((r,i)=>`<div class="li"><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.items.map(x=>x.n).join(', '))}</div><div class="sm num">${r0(r.kc)} kcal · ${ML[r.m]}${r.n>1?' · '+r.n+'×':''} · ${r.k===dk()?'hoje':r.k===addDays(dk(),-1)?'ontem':fmtD(r.k)}</div></div><button class="co sm2" data-act="repmeal" data-i="${i}">+ Lançar</button></div>`).join('')}</div>`}
 function vRef(){const m=rq.meal||autoMeal(),it=rq.items;let tot={k:0,p:0,c:0,f:0,fb:0};
   if(it)for(const x of it){const q=x.g/100;for(const k in tot)tot[k]+=(x[k]||0)*q}
   return `<h1>Registrar refeição</h1><div class="card"><label for="rq_m">Refeição</label><select id="rq_m">${MEALS.map(([k,l])=>`<option value="${k}" ${k===m?'selected':''}>${l}</option>`).join('')}</select>
@@ -340,7 +347,7 @@ function vRef(){const m=rq.meal||autoMeal(),it=rq.items;let tot={k:0,p:0,c:0,f:0
   ${it?`<div class="card"><div class="row sp"><h2 style="margin:0">Resultado</h2><span class="pill">${esc(rq.src)}</span></div>
    ${it.map((x,i)=>`<div class="li"><div style="flex:1"><button class="x" style="padding:0;min-height:0;text-align:left;color:var(--ink);font-weight:500" data-act="rqpick" data-i="${i}">${esc(x.n)} ✎</button>${x.miss?' <span class="sm" style="color:var(--co)">não encontrado: toque pra escolher</span>':x.typed&&src_local(rq)?`<div class="sm">você escreveu: ${esc(x.typed)}</div>`:''}<div class="sm num">${r0(x.k*x.g/100)} kcal · P${r0(x.p*x.g/100)} C${r0(x.c*x.g/100)} G${r0(x.f*x.g/100)}</div></div><input style="width:84px" inputmode="decimal" data-rg="${i}" value="${r0(x.g)}" aria-label="quantidade"><span class="sm">${unitOf(x.n)}</span><button class="x" data-act="rqrm" data-i="${i}" aria-label="remover">✕</button></div>`).join('')}
    <div class="li"><b>Total</b><b class="num">${r0(tot.k)} kcal</b></div><p class="sm num" style="margin:0">P ${r0(tot.p)} g · C ${r0(tot.c)} g · G ${r0(tot.f)} g · fibras ${r0(tot.fb)} g</p>
-   ${rq.obs?`<p class="sm">${esc(rq.obs)}</p>`:''}<button class="co" style="width:100%;margin-top:12px" data-act="rqadd">Lançar no dia</button></div>`:''}`}
+   ${rq.obs?`<p class="sm">${esc(rq.obs)}</p>`:''}<button class="co" style="width:100%;margin-top:12px" data-act="rqadd">Lançar no dia</button></div>`:''}${it?'':repeatCard(m)}`}
 const src_local=r=>r.src!=='estimado pela IA';
 const numv=v=>{const n=Number(v);return isFinite(n)&&n>=0&&n<5000?n:0};
 const micv=v=>{const n=Number(v);return isFinite(n)&&n>=0&&n<200000?n:0};
@@ -570,10 +577,12 @@ function vBib(){const q=norm(S.bq||'');const groups=Object.keys(GR);
   <p class="sm">Instruções em texto. Imagens e vídeos dos movimentos precisariam de um acervo licenciado; por ora, a busca do YouTube pelo nome do exercício resolve.</p>`}
 // ciclo de treino e deload
 function cyc(){if(!S.cycle)return null;const [y,m,d]=S.cycle.start.split('-').map(Number),days=Math.floor((new Date()-new Date(y,m-1,d))/864e5),len=S.cycle.len||6;const w=Math.floor(Math.max(0,days)/7)%len+1;return {w,len,deload:w===len}}
+function progKg(n,target){const prev=lastSets(n);if(!prev.length)return null;const top=parseInt(String(target||'').split('×')[1]?.split('-').pop())||0,kg=Math.max(...prev.map(s=>+s.kg||0));if(!top||!kg)return null;
+  return prev.every(s=>(+s.reps||0)>=top)&&prev.every(s=>s.rir===''||+s.rir>=1)?r1(kg+(/halter/i.test(n)?2:2.5)):null}
 function progHint(e){const prev=lastSets(e.n);if(!prev.length)return '';const top=parseInt(String(e.target||'').split('×')[1]?.split('-').pop())||0,low=parseInt(String(e.target||'').split('×')[1])||0;
-  const reps=prev.map(s=>+s.reps||0),kg=Math.max(...prev.map(s=>+s.kg||0));if(!top||!kg)return '';
-  if(reps.every(r=>r>=top)&&prev.every(s=>s.rir===''||+s.rir>=1))return `Na última você bateu ${top} reps em todas: tente ${r1(kg+(/halter/i.test(e.n)?2:2.5))} kg.`;
-  if(reps.some(r=>r<low))return `Última vez ficou abaixo de ${low} reps: mantenha ${r1(kg)} kg.`;return `Mantenha ${r1(kg)} kg e busque mais repetições.`}
+  const reps=prev.map(s=>+s.reps||0),kg=Math.max(...prev.map(s=>+s.kg||0));if(!top||!kg)return '';const last='Última: '+prev.map(s=>`${s.kg||'—'}×${s.reps||'—'}`).join(', ')+'. ';
+  if(reps.every(r=>r>=top)&&prev.every(s=>s.rir===''||+s.rir>=1))return last+`Bateu ${top} reps em todas: hoje ${r1(kg+(/halter/i.test(e.n)?2:2.5))} kg (já preenchido).`;
+  if(reps.some(r=>r<low))return last+`Ficou abaixo de ${low} reps: mantenha ${r1(kg)} kg.`;return last+`Mantenha ${r1(kg)} kg e busque mais repetições.`}
 // calendário
 function vCal(){const off=S.calOff||0,base=new Date();const M=new Date(base.getFullYear(),base.getMonth()+off,1),y=M.getFullYear(),m=M.getMonth(),n=new Date(y,m+1,0).getDate(),pad=(M.getDay()+6)%7;
   const by={};S.sessions.forEach(s=>(by[s.d]||(by[s.d]=[])).push(s));const c=cyc();const today=dk();
@@ -1064,6 +1073,8 @@ function realTDEE(){const t=dk(),a=addDays(t,-27),fed=periodKeys(a,t).filter(k=>
   if(fed.length<14||tr.length<6)return {ok:false,fed:fed.length,w:tr.length};
   const days=Math.max(14,(new Date(tr.at(-1).d)-new Date(tr[0].d))/864e5),dW=tr.at(-1).t-tr[0].t,intake=avg(fed.map(k=>totals(k).k));
   const est=intake-dW*7700/days,oura=avg(periodKeys(a,t).map(k=>OD()[k]?.tcal||null));return {ok:true,est,intake,dW,days,fed:fed.length,w:tr.length,oura}}
+function weekKey(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)}
+function adjSug(){const T=targets();if(!T||T.custom)return null;const R=realTDEE();if(!R.ok)return null;const off=+S.prof.kcalOff||0,base=T.get-off,newOff=Math.max(-600,Math.min(600,Math.round((R.est-base)/10)*10)),diff=newOff-off;if(Math.abs(diff)<120)return null;return {newOff,diff,sugK:Math.round((T.kcal+diff)/10)*10,est:R.est}}
 function adjustCard(){const T=targets();if(!T||T.custom)return '';const R=realTDEE(),off=+S.prof.kcalOff||0;
   if(!R.ok)return `<div class="card"><h2>Ajuste automático das metas</h2><p class="sm" style="margin:0">Precisa de 14 dias com refeições registradas e 6 pesagens nas últimas 4 semanas (agora: ${R.fed} dias e ${R.w} pesagens). Aí o app calcula seu gasto real pelo que você comeu e como o peso mudou.</p>${off?`<p class="sm">Ajuste atual: ${off>0?'+':''}${off} kcal. <button class="ghost sm2" data-act="adjreset">Desfazer</button></p>`:''}</div>`;
   const base=T.get-off,ratio=T.kcal/(T.get||1),sugK=Math.round(R.est*ratio/10)*10,newOff=Math.max(-600,Math.min(600,Math.round((R.est-base)/10)*10)),diff=newOff-off;
@@ -1291,6 +1302,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    profgo:()=>switchProfile(b.dataset.id),
    profdel:()=>open(`<h2>Excluir este perfil?</h2><p class="mute">Apaga todos os dados, fotos e a conexão do Oura deste perfil neste aparelho. Não dá pra desfazer.</p><div class="row"><button class="co" data-act="profdel2">Excluir</button><button class="ghost" data-act="close">Cancelar</button></div>`),
    profdel2:async()=>{await ouraRevoke();await deleteProfileData();setProfList(profList().filter(p=>p.id!==CUR));try{localStorage.removeItem('pulso_cur')}catch(e){}location.replace(location.pathname)},
+   adjweek:()=>{S.prof.adjSeen=weekKey();if(b.dataset.v!=null){S.prof.kcalOff=+b.dataset.v;toast('Meta ajustada')}save();render()},
    adjapply:()=>{S.prof.kcalOff=+b.dataset.v;save();render();toast('Meta ajustada')},adjreset:()=>{S.prof.kcalOff=0;save();render();toast('Voltou pra fórmula')},
    fullbk:fullBackup,
    relk:()=>{S.relK=b.dataset.v;render()},relcsv:relCSV,relpdf:()=>{try{window.print()}catch(e){toast('Use Compartilhar → Imprimir pra salvar em PDF')}},
@@ -1335,6 +1347,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    saverec:saveRecipe,rmrec:()=>{S.foods=S.foods.filter(f=>f.id!==b.dataset.id);save();render()},
    rqclear:()=>{rq.items=null;rq.text='';rq.obs='';render()},
    rqrm:()=>{rq.items.splice(+b.dataset.i,1);if(!rq.items.length)rq.items=null;render()},
+   repmeal:()=>{const r=(window.__rep||[])[+b.dataset.i];if(!r)return;const m=$('#rq_m')?.value||autoMeal(),D2=day(dk()),arr=D2.meals[m]||(D2.meals[m]=[]);const add=r.items.map(x=>JSON.parse(JSON.stringify(x)));arr.push(...add);save();render();toast(`Lançado: ${r0(r.kc)} kcal · toque pra desfazer`,()=>{for(const x of add){const i=arr.indexOf(x);if(i>=0)arr.splice(i,1)}save();render()})},
    rqadd:()=>{const m=$('#rq_m').value,D2=day(dk()),arr=D2.meals[m]||(D2.meals[m]=[]);for(const x of rq.items)arr.push(toEntry(x));
      save();rq.items=null;rq.text='';rq.obs='';rq.meal='';tab='inicio';render();scrollTo(0,0);toast('Refeição lançada no painel')},
    drink:()=>addDrink(b.dataset.k,+b.dataset.v),
@@ -1379,7 +1392,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
    newficha:()=>fichaSheet(null),editficha:()=>fichaSheet(S.fichas.find(f=>f.id===b.dataset.id)),
    saveficha:()=>{const n=$('#fi_n').value.trim(),ex=$('#fi_e').value.split('\n').map(l=>l.split(';').map(s=>s.trim())).filter(p=>p[0]).map(p=>({n:p[0],sets:Math.max(1,parseInt(p[1])||3),reps:p[2]||''}));if(!n||!ex.length)return toast('Preencha nome e exercícios');const id=b.dataset.id;if(id){Object.assign(S.fichas.find(f=>f.id===id),{name:n,ex})}else S.fichas.push({id:uid(),name:n,ex});save();close();render()},
    delficha:()=>{S.fichas=S.fichas.filter(f=>f.id!==b.dataset.id);save();close();render()},
-   start:()=>{const f=S.fichas.find(x=>x.id===b.dataset.id),dl=!!cyc()?.deload;S.active={fid:f.id,name:f.name,start:Date.now(),deload:dl,ex:f.ex.map(e=>{const prev=lastSets(e.n);return {n:e.n,target:e.sets+'×'+e.reps,sets:Array.from({length:dl?Math.max(1,Math.ceil(e.sets/2)):e.sets},(_,j)=>({kg:prev[j]?.kg??'',reps:'',rir:'',ok:false}))}})};save();render()},
+   start:()=>{const f=S.fichas.find(x=>x.id===b.dataset.id),dl=!!cyc()?.deload;S.active={fid:f.id,name:f.name,start:Date.now(),deload:dl,ex:f.ex.map(e=>{const prev=lastSets(e.n),tg=e.sets+'×'+e.reps,up=dl?null:progKg(e.n,tg);return {n:e.n,target:tg,sets:Array.from({length:dl?Math.max(1,Math.ceil(e.sets/2)):e.sets},(_,j)=>({kg:up??prev[j]?.kg??'',reps:'',rir:'',ok:false}))}})};save();render()},
    addset:()=>{const s=S.active.ex[+b.dataset.i].sets;s.push({...(s.at(-1)||{}),ok:false});save();render()},
    setok:()=>{const s=S.active.ex[+b.dataset.i].sets[+b.dataset.j];s.ok=!s.ok;save();render();if(s.ok)startTimer(90)},
    timer:()=>startTimer(+b.dataset.v),'t+':()=>{tEnd+=15000},tstop:stopTimer,
