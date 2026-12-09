@@ -151,6 +151,7 @@ Início, Refeição, Dieta, Treino, Rotina (Recuperação, Sono, Água, Hábitos
 18. Início: dica de proteína que falta (após 13h, com alimentos que ele costuma comer) e resumo da semana anterior (fecha no ✕). Recuperação: "O que afeta sua recuperação" (HRV e sono da noite seguinte, com × sem). Sono: "Hora ideal de deitar" com latência e tempo acordado do Oura.
 19. Dieta → Diário: editar a quantidade de um item já lançado (toque no "70 g ✎", recalcula kcal, macros e micros).
 20. `seedFoods()`: produtos pré-cadastrados uma única vez por perfil (flag em `S.seed`). Hoje: Whey Dux neutro (porção 28 g = 1 scoop).
+21. "Cadastrar alimento": escolhe a porção dos valores (padrão 100 g) e medida caseira opcional; o app converte pra 100 g.
 
 ## Pendências
 - Do lado dele:
